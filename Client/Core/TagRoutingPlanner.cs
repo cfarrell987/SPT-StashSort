@@ -37,8 +37,19 @@ namespace StashSort.Core
         /// </summary>
         public static List<TagTarget> CandidatesFor(TagSource source, IEnumerable<TagTarget> targets)
         {
+            return CandidatesFor(source, targets, null);
+        }
+
+        /// <param name="movedContainers">
+        /// Containers already moved this pass. Their items are skipped: the container now sits
+        /// inside a tagged one, and reaching into it would go two levels deep.
+        /// </param>
+        public static List<TagTarget> CandidatesFor(TagSource source, IEnumerable<TagTarget> targets, ISet<string> movedContainers)
+        {
             var result = new List<TagTarget>();
             if (source == null || source.Item == null || targets == null)
+                return result;
+            if (source.ContainerId != null && movedContainers != null && movedContainers.Contains(source.ContainerId))
                 return result;
             if (source.OwnRule != null && source.OwnRule.IsActive)
                 return result;

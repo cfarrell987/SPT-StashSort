@@ -97,6 +97,16 @@ namespace StashSort.Tests
         }
 
         [Fact]
+        public void SkipsChildrenOfContainerMovedThisPass()
+        {
+            var moved = new HashSet<string> { "X" };
+            var targets = new[] { T("T", "Customs", 0) };
+            Assert.Empty(TagRoutingPlanner.CandidatesFor(Key(CustomsKey, "X"), targets, moved));
+            Assert.Equal(new[] { "T" }, Ids(TagRoutingPlanner.CandidatesFor(Key(CustomsKey, "Y"), targets, moved)));
+            Assert.Equal(new[] { "T" }, Ids(TagRoutingPlanner.CandidatesFor(Key(CustomsKey), targets, moved)));
+        }
+
+        [Fact]
         public void IgnoredTagTargetsSkipped()
         {
             Assert.Empty(TagRoutingPlanner.CandidatesFor(Key(CustomsKey), new[] { T("T", "Sell", 0) }));

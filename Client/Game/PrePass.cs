@@ -233,9 +233,10 @@ namespace StashSort.Game
                 }
             }
 
+            var moved = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (item, source) in sources)
             {
-                foreach (var candidate in TagRoutingPlanner.CandidatesFor(source, targets))
+                foreach (var candidate in TagRoutingPlanner.CandidatesFor(source, targets, moved))
                 {
                     var target = targetById[candidate.Id];
                     if (!CanReceive(item, target))
@@ -247,6 +248,7 @@ namespace StashSort.Game
                     if (error != null)
                         return error;
                     counts.Tagged++;
+                    moved.Add(source.Item.Id);
                     break;
                 }
             }
