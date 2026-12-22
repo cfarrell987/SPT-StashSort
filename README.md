@@ -52,9 +52,29 @@ The "quest-needed items first" ordering from the design spec is not available ye
 
   A key that opens doors on several maps (the Factory emergency exit key) belongs to each of them. A few test, unused or unclear keys (car keys, the Machinery key, the Weapon safe key and similar) have no map and are ignored by map tags.
 - **A tag starting with `?`** is a search, in the same syntax as the grid search: `?ledx`, `?cat:Keys factory`. The container collects every item whose own name or category matches. A case holding a match is not moved because of what is inside it.
+- **A category word** collects that category. Case and extra spaces are ignored:
+
+  | Tag | Collects |
+  |---|---|
+  | `Meds`, `Medical` | Meds |
+  | `Stims`, `Injectors` | Stims |
+  | `Provisions`, `Food` | Food and drink |
+  | `Ammo` | Loose ammo |
+  | `Ammo boxes` | Ammo boxes |
+  | `Magazines`, `Mags` | Magazines |
+  | `Grenades`, `Throwables` | Grenades |
+  | `Keys` | All keys and keycards |
+  | `Money`, `Cash` | Money |
+  | `Info`, `Intel` | Info items |
+  | `Barter` | Barter items |
+  | `Weapons`, `Guns` | Weapons |
+  | `Weapon parts`, `Mods` | Weapon parts |
+  | `Plates`, `Armor`, `Rigs`, `Backpacks`, `Headwear`, `Gear`, `Special` | That category |
+
+  `Other` and `Containers` are not tags. If you already tagged a container with one of these words, it starts collecting after you update.
 - **Any other tag** ("Sell", "Junk") is ignored, and the container behaves as if untagged.
 
-Matching items come from the loose grid and from inside the cases on that grid. Backpacks, rigs and untagged Documents cases are left alone unless "Tagged containers pull from" is set to `AllContainers`. An item already in a container whose tag matches it stays there. Anything in a tagged container that its tag doesn't match (say you retag `Customs` to `Interchange`) is moved out: into another tagged container that matches it, or else loose onto the grid, where case routing puts it in your Key case or Key tool as usual. Pinned and locked items stay put. Removing a tag, or changing it to an ignored one, leaves the contents where they are. If two tagged containers match, the one nearest the top-left of the grid wins. Tagged containers win over every untagged case, never receive anything their tag doesn't match, and are never moved by the other pre-sort steps. A tagged Documents case takes part even though Documents cases are not routed into otherwise. Tagged containers inside other containers are not filled.
+Matching items come from the loose grid and from inside the cases on that grid. Backpacks, rigs and untagged Documents cases are left alone unless "Tagged containers pull from" is set to `AllContainers`. An item already in a container whose tag matches it stays there. Anything in a tagged container that its tag doesn't match (say you retag `Customs` to `Interchange`) is moved out: into another tagged container that matches it, or else loose onto the grid, where case routing puts it in your Key case or Key tool as usual. Pinned and locked items stay put. Removing a tag, or changing it to an ignored one, leaves the contents where they are. If several tagged containers match, map tags win over category and `?` tags, then the one nearest the top-left of the grid wins. So with a `Keys` case and a `Customs` case, Customs keys go to the Customs case, and any already in the Keys case move over. Items never shuffle between two containers of equal rank. Tagged containers win over every untagged case, never receive anything their tag doesn't match, and are never moved by the other pre-sort steps. A tagged Documents case takes part even though Documents cases are not routed into otherwise. Tagged containers inside other containers are not filled.
 
 **Grid search.** A search field on the stash dims items that do not match and highlights containers that hold a match. Matching is a case-insensitive substring of the item name. Prefix a term with `cat:` to filter by category, for example `cat:Meds`. Valid categories:
 
