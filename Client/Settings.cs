@@ -18,6 +18,7 @@ namespace StashSort
         private sealed class ConfigurationManagerAttributes
         {
             public int? Order;
+            public System.Action<ConfigEntryBase> CustomDrawer;
         }
 
         public static ConfigEntry<bool> Enabled;
@@ -52,8 +53,10 @@ namespace StashSort
             Enabled = Bind(General, "Enabled", true, "Use StashSort's layout when pressing Sort. When off, vanilla sort runs.");
 
             ContainersOnTop = Bind(Sorting, "Containers on top", true, "Place cases and other containers before everything else.");
-            CategoryOrderSetting = Bind(Sorting, "Category order", CategoryOrder.Format(CategoryOrder.Default),
-                "Comma-separated category order. Unknown names are ignored; missing ones are appended in default order.");
+            CategoryOrderSetting = config.Bind(Sorting, "Category order", CategoryOrder.Format(CategoryOrder.Default),
+                new ConfigDescription("Order categories are sorted in. Click Edit, then move categories Up or Down. "
+                    + "(In the .cfg file: comma-separated names; unknown names are ignored, missing ones appended.)",
+                    null, new ConfigurationManagerAttributes { Order = order--, CustomDrawer = Ui.CategoryOrderDrawer.Draw }));
             FillPatternSetting = Bind(Sorting, "Fill pattern", FillPattern.TopDownLeftRight, "How sorted items fill the grid.");
             FirFirst = Bind(Sorting, "Found-in-raid first", false, "Within a category, list found-in-raid items first.");
 

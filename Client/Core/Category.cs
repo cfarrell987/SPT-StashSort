@@ -50,5 +50,19 @@ namespace StashSort.Core
         {
             return string.Join(",", order.Select(c => c.ToString()).ToArray());
         }
+
+        /// <summary>Copy of <paramref name="order"/> with the entry at <paramref name="index"/> swapped
+        /// with its neighbour <paramref name="delta"/> places away; unchanged if that is out of range.</summary>
+        public static Category[] Move(IReadOnlyList<Category> order, int index, int delta)
+        {
+            var result = order.ToArray();
+            int target = index + delta;
+            if (index < 0 || index >= result.Length || target < 0 || target >= result.Length)
+                return result;
+            var tmp = result[index];
+            result[index] = result[target];
+            result[target] = tmp;
+            return result;
+        }
     }
 }

@@ -84,7 +84,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 | Option | Default | Description |
 |---|---|---|
 | Containers on top | true | Place cases and other containers before everything else. |
-| Category order | all categories in the order listed under Grid search | Comma-separated category order. Unknown names are ignored (and logged); missing ones are appended in default order. |
+| Category order | all categories in the order listed under Grid search | In F12, click Edit and move categories Up or Down. In the .cfg file it is a comma-separated list; unknown names are ignored (and logged), missing ones are appended in default order. |
 | Fill pattern | TopDownLeftRight | How sorted items fill the grid. |
 | Found-in-raid first | false | Within a category, list found-in-raid items first. |
 

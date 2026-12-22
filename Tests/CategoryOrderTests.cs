@@ -55,5 +55,22 @@ namespace StashSort.Tests
             Assert.Equal(CategoryOrder.Default, r);
             Assert.Empty(u);
         }
+
+        [Fact]
+        public void Move_SwapsWithNeighbour()
+        {
+            var order = new[] { Category.Ammo, Category.Keys, Category.Money };
+            Assert.Equal(new[] { Category.Keys, Category.Ammo, Category.Money }, CategoryOrder.Move(order, 1, -1));
+            Assert.Equal(new[] { Category.Ammo, Category.Money, Category.Keys }, CategoryOrder.Move(order, 1, +1));
+        }
+
+        [Fact]
+        public void Move_AtEdgeLeavesOrderUnchanged()
+        {
+            var order = new[] { Category.Ammo, Category.Keys };
+            Assert.Equal(order, CategoryOrder.Move(order, 0, -1));
+            Assert.Equal(order, CategoryOrder.Move(order, 1, +1));
+            Assert.Equal(order, CategoryOrder.Move(order, 5, -1));
+        }
     }
 }
