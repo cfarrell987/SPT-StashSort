@@ -18,11 +18,30 @@ namespace StashSort.Patches
     /// </summary>
     internal class QuickMovePatch : ModulePatch
     {
-        private static readonly AccessTools.FieldRef<ItemUiContext, List<ItemUiContext.WindowData>> WindowsRef =
-            AccessTools.FieldRefAccess<ItemUiContext, List<ItemUiContext.WindowData>>("_windows");
+        private static AccessTools.FieldRef<ItemUiContext, List<ItemUiContext.WindowData>> _windowsRef;
+        private static AccessTools.FieldRef<GridWindow, CompoundItem> _windowItemRef;
+        private static AccessTools.FieldRef<ItemUiContext, CompoundItem> _priorityRef;
+        private static bool _resolved;
+        private static bool _broken;
 
-        private static readonly AccessTools.FieldRef<GridWindow, CompoundItem> WindowItemRef =
-            AccessTools.FieldRefAccess<GridWindow, CompoundItem>("_item");
+        private static bool Resolve()
+        {
+            if (_resolved)
+                return !_broken;
+            _resolved = true;
+            try
+            {
+                _windowsRef = AccessTools.FieldRefAccess<ItemUiContext, List<ItemUiContext.WindowData>>("_windows");
+                _windowItemRef = AccessTools.FieldRefAccess<GridWindow, CompoundItem>("_item");
+                _priorityRef = AccessTools.FieldRefAccess<ItemUiContext, CompoundItem>("_currentPriorityCompoundItem");
+            }
+            catch (Exception e)
+            {
+                _broken = true;
+                Plugin.Log.LogError($"Quick move disabled: could not resolve game fields (game update?). {e.Message}");
+            }
+            return !_broken;
+        }
 
         protected override MethodBase GetTargetMethod()
         {
@@ -35,14 +54,17 @@ namespace StashSort.Patches
         {
             try
             {
-                var moveToAnotherSide = (order & ItemManipulator.EMoveItemOrder.MoveToAnotherSide)
-                                        == ItemManipulator.EMoveItemOrder.MoveToAnotherSide;
+                // Exactly the Ctrl-click UI order (not UnloadAmmo / forcePutInStash variants).
+                var moveToAnotherSide = order == ItemManipulator.EMoveItemOrder.MoveToAnotherSide;
                 // Cheap early outs: this runs on hover too.
-                if (!moveToAnotherSide || item == null || item.Parent == null || targets == null)
+                if (!moveToAnotherSide || !Settings.QuickMoveEnabled.Value || !Resolve() || item == null || item.Parent == null || targets == null)
                     return;
 
                 var context = ItemUiContext.Instance;
                 if (context == null)
+                    return;
+                // Priority window mode already narrowed targets; leave it alone.
+                if (_priorityRef(context) != null)
                     return;
 
                 var windows = FindOpenContainers(context, item);
@@ -78,7 +100,7 @@ namespace StashSort.Patches
         private static List<CompoundItem> FindOpenContainers(ItemUiContext context, Item item)
         {
             var result = new List<CompoundItem>();
-            var windows = WindowsRef(context);
+            var windows = _windowsRef(context);
             if (windows == null)
                 return result;
 
@@ -88,7 +110,7 @@ namespace StashSort.Patches
                 var gridWindow = windows[i].Window as GridWindow;
                 if (gridWindow == null)
                     continue;
-                var windowItem = WindowItemRef(gridWindow);
+                var windowItem = _windowItemRef(gridWindow);
                 if (windowItem == null)
                     continue;
                 // Item is already in this window; or the window is the item (or inside it).
