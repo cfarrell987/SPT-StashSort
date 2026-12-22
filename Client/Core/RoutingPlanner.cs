@@ -11,6 +11,8 @@ namespace StashSort.Core
         /// <summary>Lower is more specific (preferred).</summary>
         public int Specificity { get; set; }
         public int OrderInGrid { get; set; }
+        /// <summary>Preferred cases are tried before any other, whatever their specificity.</summary>
+        public bool Preferred { get; set; }
     }
 
     public static class RoutingPlanner
@@ -37,7 +39,8 @@ namespace StashSort.Core
                 && accepts(item, t)));
 
             return result
-                .OrderBy(t => t.Specificity)
+                .OrderBy(t => t.Preferred ? 0 : 1)
+                .ThenBy(t => t.Specificity)
                 .ThenBy(t => t.OrderInGrid)
                 .ThenBy(t => t.Id, StringComparer.Ordinal)
                 .ToList();

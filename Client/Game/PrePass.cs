@@ -135,6 +135,7 @@ namespace StashSort.Game
                     CaseType = caseType,
                     Specificity = Specificity(caseItem),
                     OrderInGrid = order++,
+                    Preferred = CaseTypes.Preferred.Contains(caseType),
                 });
             }
             if (targets.Count == 0 || sources.Count == 0)
@@ -163,21 +164,59 @@ namespace StashSort.Game
             return null;
         }
 
-        /// <summary>Total whitelisted ids across the case's grids; no whitelist = least specific.</summary>
+        /// <summary>
+        /// Items the case's whitelist covers, counting through base classes (a junk box that lists
+        /// "Barter item" is broad; a dog tag case listing 10 tags is narrow). No whitelist = least specific.
+        /// </summary>
         private static int Specificity(CompoundItem caseItem)
         {
-            int total = 0;
+            var ids = new List<string>();
             foreach (var grid in caseItem.Grids)
             {
                 if (grid.Filters == null)
                     continue;
                 foreach (var filter in grid.Filters)
                 {
-                    if (filter?.Filter != null)
-                        total += filter.Filter.Length;
+                    if (filter?.Filter == null)
+                        continue;
+                    foreach (var id in filter.Filter)
+                        ids.Add(id.ToString());
                 }
             }
-            return total == 0 ? int.MaxValue : total;
+            if (ids.Count == 0)
+                return int.MaxValue;
+            try
+            {
+                var templates = Templates();
+                return CaseSpecificity.Breadth(ids, id =>
+                {
+                    ItemTemplate t;
+                    if (templates == null || !templates.TryGetValue(id, out t) || t.Children == null)
+                        return null;
+                    return t.Children.Select(c => c._id.ToString()).ToList();
+                });
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"Could not measure case filters, using entry count: {e.Message}");
+                return ids.Count;
+            }
+        }
+
+        private static Dictionary<string, ItemTemplate> _templates;
+
+        private static Dictionary<string, ItemTemplate> Templates()
+        {
+            if (_templates != null)
+                return _templates;
+            var factory = Comfort.Common.Singleton<EFT.ItemFactory>.Instance;
+            if (factory == null || factory.ItemTemplates == null)
+                return null;
+            var map = new Dictionary<string, ItemTemplate>(factory.ItemTemplates.Count, StringComparer.Ordinal);
+            foreach (var kv in factory.ItemTemplates)
+                map[kv.Key.ToString()] = kv.Value;
+            _templates = map;
+            return map;
         }
 
         // ---- stacks -------------------------------------------------------------------------

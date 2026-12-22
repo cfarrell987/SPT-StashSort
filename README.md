@@ -100,15 +100,22 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 | Route into Injector case | true | As above. |
 | Route into Key tool | true | As above. |
 | Route into Keycard holder case | true | As above. |
-| Route into Documents case | true | As above. |
 | Route into Money case | true | As above. |
 | Route into Lucky Scav Junk box | true | As above. |
 | Route into Ballistic plate case | true | As above. |
+| Route into Dogtag case | true | As above. |
+| Route into Mr. Holodilnick thermal bag | true | As above. |
+| Route into Pistol case | true | As above. |
+| Route into Key case | true | As above. |
+| Route into Gingy keychain | true | As above. |
 | Route into THICC Item case | false | As above. |
 | Route into THICC Weapon case | false | As above. |
 | Route into Item case | false | As above. |
 | Route into Weapons case | false | As above. |
 | Route into S I C C organizational pouch | false | As above. |
+| Route into Simple wallet | false | As above. |
+| Route into WZ Wallet | false | As above. |
+| Route into Streamer item case | false | As above. |
 | Nest empty bags | false | Put empty backpacks inside larger empty ones. |
 | Merge stacks | true | Merge partial stacks before sorting (skipped if UI Fixes already does this). |
 | Merge found-in-raid with non-FIR | false | Allow merging stacks that differ in found-in-raid status. |

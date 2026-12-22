@@ -20,10 +20,14 @@ namespace StashSort.Game
                 ("Injector case", "619cbf7d23893217ec30b689", true),
                 ("Key tool", "59fafd4b86f7745ca07e1232", true),
                 ("Keycard holder case", "619cbf9e0a7c3a1a2731940a", true),
-                ("Documents case", "590c60fc86f77412b13fddcf", true),
                 ("Money case", "59fb016586f7746d0d4b423a", true),
                 ("Lucky Scav Junk box", "5b7c710788a4506dec015957", true),
                 ("Ballistic plate case", "67600929bd0a0549d70993f6", true),
+                ("Dogtag case", "5c093e3486f77430cb02e593", true),
+                ("Mr. Holodilnick thermal bag", "5c093db286f7740a1b2617e3", true),
+                ("Pistol case", "567143bf4bdc2d1a0f8b4567", true),
+                ("Key case", "67d3ed3271c17ff82e0a5b0b", true),
+                ("Gingy keychain", "62a09d3bcf4a99369e262447", true),
                 // English names in en.json are spelled "T H I C C ...".
                 ("THICC Item case", "5c0a840b86f7742ffa4f2482", false),
                 ("THICC Weapon case", "5b6d9ce188a4501afc1b2b25", false),
@@ -31,7 +35,15 @@ namespace StashSort.Game
                 // Vanilla "Weapon case" (en.json); the brief's "Weapons case".
                 ("Weapons case", "59fb023c86f7746d0d4b423c", false),
                 ("S I C C organizational pouch", "5d235bb686f77443f4331278", false),
+                ("Simple wallet", "5783c43d2459774bbe137486", false),
+                ("WZ Wallet", "60b0f6c058e0b0481a09ad11", false),
+                ("Streamer item case", "66bc98a01a47be227a5e956e", false),
             };
+
+        // Documents case is left out on purpose: players keep raid keys in it by hand.
+
+        /// <summary>Cases tried before any other that accepts the item (the big Key case before the Key tool).</summary>
+        public static readonly ISet<string> Preferred = new HashSet<string> { "Key case" };
 
         private static readonly Dictionary<string, string> _byId =
             All.ToDictionary(c => c.TemplateId, c => c.Name);

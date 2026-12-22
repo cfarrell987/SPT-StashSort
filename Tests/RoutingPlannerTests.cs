@@ -22,6 +22,17 @@ namespace StashSort.Tests
         }
 
         [Fact]
+        public void Candidates_PreferredCaseBeatsMoreSpecific()
+        {
+            var keyTool = T("keyTool", "Key tool", 228, 0);
+            var keyCase = T("keyCase", "Key case", 245, 1);
+            keyCase.Preferred = true;
+            var r = RoutingPlanner.CandidatesFor(Item, new[] { keyTool, keyCase },
+                new HashSet<string> { "Key tool", "Key case" }, Yes);
+            Assert.Equal(new[] { "keyCase", "keyTool" }, r.Select(x => x.Id));
+        }
+
+        [Fact]
         public void Candidates_SkipsDisabledCaseTypes()
         {
             var targets = new[] { T("x", "a", 1, 0), T("y", "b", 1, 1) };
