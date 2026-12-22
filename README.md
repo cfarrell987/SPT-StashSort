@@ -20,17 +20,45 @@ Extract the zip over your SPT root folder so that `BepInEx/plugins/StashSort/Sta
 2. Categories in your configured order.
 3. Within a category: found-in-raid items first (optional), then larger items, then name.
 
-Items fill the grid in the chosen fill pattern: TopDownLeftRight, BottomUpLeftRight, ColumnMajor or LargestFirstPacking.
+Items fill the grid in the chosen fill pattern: TopDownLeftRight, BottomUpLeftRight, ColumnMajor or LargestFirstPacking. LargestFirstPacking sorts by size first and uses categories only as a tie-break, trading grouping for density.
+
+The "quest-needed items first" ordering from the design spec is not available yet in v0.1.
 
 **Pre-sort steps.** Before the layout is applied, StashSort can:
 
 - Route loose items into matching cases in the same grid (meds into a medicine case, ammo into an ammo case, and so on). Each case type has its own toggle.
-- Nest empty backpacks and rigs inside larger empty ones.
+- Nest empty backpacks inside larger empty ones.
 - Merge partial stacks.
 
 **Grid search.** A search field on the stash dims items that do not match and highlights containers that hold a match. Matching is a case-insensitive substring of the item name. Prefix a term with `cat:` to filter by category, for example `cat:Meds`. Valid categories:
 
 `Containers`, `Keys`, `Money`, `Info`, `Meds`, `Stims`, `Provisions`, `Ammo`, `AmmoBoxes`, `Magazines`, `Weapons`, `WeaponParts`, `Armor`, `Plates`, `Rigs`, `Backpacks`, `Headwear`, `Gear`, `Barter`, `Special`, `Other`
+
+### Categories
+
+| Category | Item types |
+| --- | --- |
+| Containers | Cases (simple and lockable containers, item/weapon/money/key/docs cases, etc.) |
+| Keys | Keys and keycards |
+| Money | Roubles, dollars, euros |
+| Info | Info items, maps |
+| Meds | Medical items |
+| Stims | Stimulators |
+| Provisions | Food and drink |
+| Ammo | Loose ammo |
+| AmmoBoxes | Ammo boxes |
+| Magazines | Magazines |
+| Weapons | Firearms, knives, throwables (grenades) |
+| WeaponParts | Weapon mods and attachments |
+| Armor | Body armor |
+| Plates | Armor plates |
+| Rigs | Tactical vests / chest rigs |
+| Backpacks | Backpacks |
+| Headwear | Helmets, hats, and head-worn armored gear |
+| Gear | Other equipment: headphones, armbands, face and eye wear, etc. |
+| Barter | Barter items |
+| Special | Special items (e.g. compass) |
+| Other | Anything not listed above |
 
 **Quick move.** Ctrl-click sends an item into an open container window, but gear and weapons are equipped into an empty matching slot first.
 
@@ -81,7 +109,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 | Route into Item case | false | As above. |
 | Route into Weapons case | false | As above. |
 | Route into S I C C organizational pouch | false | As above. |
-| Nest empty bags | false | Put empty backpacks and rigs inside larger empty ones. |
+| Nest empty bags | false | Put empty backpacks inside larger empty ones. |
 | Merge stacks | true | Merge partial stacks before sorting (skipped if UI Fixes already does this). |
 | Merge found-in-raid with non-FIR | false | Allow merging stacks that differ in found-in-raid status. |
 

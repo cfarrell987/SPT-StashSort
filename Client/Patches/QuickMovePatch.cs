@@ -63,8 +63,9 @@ namespace StashSort.Patches
                 var context = ItemUiContext.Instance;
                 if (context == null)
                     return;
-                // Priority window mode already narrowed targets; leave it alone.
-                if (_priorityRef(context) != null)
+                // Vanilla narrows targets to the priority window only when the item is outside it.
+                var priority = _priorityRef(context);
+                if (priority != null && !item.IsChildOf(priority))
                     return;
 
                 var windows = FindOpenContainers(context, item);

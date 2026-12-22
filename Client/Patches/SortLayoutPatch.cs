@@ -61,6 +61,7 @@ namespace StashSort.Patches
                 if (result.Failed)
                 {
                     Plugin.Log.LogWarning("StashSort layout could not be applied, using default sort: " + result.Error);
+                    WarnNoFit();
                     return true;
                 }
 

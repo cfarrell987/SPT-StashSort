@@ -33,6 +33,11 @@ namespace StashSort.Game
         private const string ArmoredEquipment = "57bef4c42459772e8d35a53b";
         private const string BarterItem = "5448eb774bdc2d0a728b4567";
         private const string SpecItem = "5447e0e74bdc2d3c308b4567";
+        // Equipment is the root of ArmoredEquipment, Headphones and ArmBand.
+        private const string Equipment = "543be5f84bdc2dd4348b456a";
+        private const string Knife = "5447e1d04bdc2dff2f8b4567";
+        private const string ThrowWeap = "543be6564bdc2df4348b4568";
+        private const string Map = "567849dd4bdc2d150f8b456e";
 
         public static Category Classify(Item item)
         {
@@ -64,7 +69,8 @@ namespace StashSort.Game
                 case LockableContainer: return Category.Containers;
                 case Key: return Category.Keys;
                 case Money: return Category.Money;
-                case Info: return Category.Info;
+                case Info:
+                case Map: return Category.Info;
                 case Stimulator: return Category.Stims;
                 case Meds: return Category.Meds;
                 case Food:
@@ -72,14 +78,17 @@ namespace StashSort.Game
                 case AmmoBox: return Category.AmmoBoxes;
                 case Ammo: return Category.Ammo;
                 case Magazine: return Category.Magazines;
-                case Weapon: return Category.Weapons;
+                case Weapon:
+                case Knife:
+                case ThrowWeap: return Category.Weapons;
                 case ArmorPlate: return Category.Plates;
                 case Armor: return Category.Armor;
                 case Vest: return Category.Rigs;
                 case Backpack: return Category.Backpacks;
                 case Headwear: return Category.Headwear;
                 case Mod: return Category.WeaponParts;
-                case ArmoredEquipment: return Category.Gear;
+                case ArmoredEquipment:
+                case Equipment: return Category.Gear;
                 case BarterItem: return Category.Barter;
                 case SpecItem: return Category.Special;
                 default: return null;

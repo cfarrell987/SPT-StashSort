@@ -30,7 +30,8 @@ namespace StashSort
             new SearchFieldClosePatch().Enable();
             new SearchFieldInputPatch().Enable();
             var compat = Compat.Read();
-            if (compat.ShouldWeQuickMove)
+            // Always installed when Drakia's mod is absent; the prefix checks the setting at runtime.
+            if (!compat.QuickMoveModPresent)
                 new QuickMovePatch().Enable();
             if (compat.QuickMoveModPresent)
             {

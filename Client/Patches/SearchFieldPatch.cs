@@ -300,25 +300,28 @@ namespace StashSort.Patches
             return AccessTools.Method(typeof(SimpleStashPanel), nameof(SimpleStashPanel.TranslateCommand));
         }
 
-        [PatchPostfix]
-        public static void Postfix(SimpleStashPanel __instance, ECommand command, ref InputNode.ETranslateResult __result)
+        // Prefix, so vanilla's pin/lock hotkey handling never runs while typing.
+        [PatchPrefix]
+        public static bool Prefix(SimpleStashPanel __instance, ECommand command, ref InputNode.ETranslateResult __result)
         {
             try
             {
                 var host = __instance.GetComponent<FilterFieldHost>();
                 if (host == null || host.Field == null || !host.Field.IsTyping)
-                    return;
+                    return true;
                 if (command.IsCommand(ECommand.Escape))
                 {
                     host.Field.ClearText();
                     __result = InputNode.ETranslateResult.Block;
-                    return;
+                    return false;
                 }
                 __result = InputNode.ETranslateResult.BlockAll;
+                return false;
             }
             catch (Exception e)
             {
                 Plugin.Log.LogError($"Stash filter input handling failed: {e}");
+                return true;
             }
         }
     }

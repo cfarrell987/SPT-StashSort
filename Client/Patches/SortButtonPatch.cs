@@ -27,6 +27,8 @@ namespace StashSort.Patches
         // fields are public), so read them via Harmony injection / a field ref.
         private static readonly AccessTools.FieldRef<GridSortPanel, bool> InProgress =
             AccessTools.FieldRefAccess<GridSortPanel, bool>("_inProgress");
+        private static readonly AccessTools.FieldRef<GridSortPanel, CompoundItem> PanelItem =
+            AccessTools.FieldRefAccess<GridSortPanel, CompoundItem>("_item");
 
         protected override MethodBase GetTargetMethod()
         {
@@ -82,6 +84,12 @@ namespace StashSort.Patches
                 // Destroyed panel: nothing left to sort from.
                 if (panel == null)
                     return;
+                // The panel may have been re-shown for another container during the await.
+                if (PanelItem(panel) != item)
+                {
+                    Plugin.Log.LogWarning("StashSort: sort panel switched containers during the pre-pass; skipping sort.");
+                    return;
+                }
                 panel.Sort();
             }
             catch (Exception e)
