@@ -25,6 +25,7 @@ namespace StashSort
             Log = Logger;
             Settings.Init(Config);
             new SortLayoutPatch().Enable();
+            new SortButtonPatch().Enable();
             var compat = Compat.Read();
             Log.LogInfo($"StashSort {PluginInfo.Version} loaded. UI Fixes: {compat.UiFixesPresent} (stack before sort: {compat.UiFixesStackBeforeSort}), QuickMoveToContainer: {compat.QuickMoveModPresent}");
         }

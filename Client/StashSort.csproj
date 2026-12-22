@@ -51,6 +51,7 @@
     <Reference Include="0Harmony"><HintPath>$(BepInExCore)/0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BepInEx"><HintPath>$(BepInExCore)/BepInEx.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Assembly-CSharp"><HintPath>$(EftManaged)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sirenix.Serialization"><HintPath>$(EftManaged)/Sirenix.Serialization.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Comfort"><HintPath>$(EftManaged)/Comfort.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Comfort.Unity"><HintPath>$(EftManaged)/Comfort.Unity.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="ItemComponent.Types"><HintPath>$(EftManaged)/ItemComponent.Types.dll</HintPath><Private>false</Private></Reference>
