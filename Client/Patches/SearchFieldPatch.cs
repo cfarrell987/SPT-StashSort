@@ -117,33 +117,58 @@ namespace StashSort.Patches
 
         private static TMP_InputField CloneTemplate(TMP_InputField template, Transform parent)
         {
-            var go = UnityEngine.Object.Instantiate(template.gameObject, parent, false);
-            go.SetActive(true);
-            // Drop game/mod behaviours (localizers, UI Fixes' key listener, ...) so only the
-            // Unity/TMP input field and its graphics remain.
-            foreach (var behaviour in go.GetComponentsInChildren<MonoBehaviour>(true))
+            // Instantiate under an inactive holder so no copied behaviour gets Awake/OnEnable before
+            // it is stripped.
+            var holder = new GameObject("StashSortFilterHolder");
+            holder.SetActive(false);
+            GameObject go = null;
+            try
             {
-                if (behaviour != null && !IsUnityUiType(behaviour.GetType()))
-                    UnityEngine.Object.DestroyImmediate(behaviour);
+                go = UnityEngine.Object.Instantiate(template.gameObject, holder.transform, false);
+                // Drop game/mod behaviours (localizers, UI Fixes' key listener, ...); keep anything that
+                // is part of the field's UI, including EFT subclasses such as CustomTextMeshProUGUI.
+                foreach (var behaviour in go.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    if (behaviour != null && !IsFieldUiComponent(behaviour))
+                        UnityEngine.Object.DestroyImmediate(behaviour);
+                }
+                var field = go.GetComponent<TMP_InputField>();
+                if (field == null || field.textComponent == null || field.textViewport == null || field.placeholder == null)
+                {
+                    Plugin.Log.LogWarning("Cloned stash search field is incomplete, using a plain one.");
+                    UnityEngine.Object.Destroy(go);
+                    return null;
+                }
+                // Fresh events: never inherit persistent listeners pointing at the search window.
+                field.onValueChanged = new TMP_InputField.OnChangeEvent();
+                field.onEndEdit = new TMP_InputField.SubmitEvent();
+                field.onSubmit = new TMP_InputField.SubmitEvent();
+                field.onSelect = new TMP_InputField.SelectionEvent();
+                field.onDeselect = new TMP_InputField.SelectionEvent();
+
+                go.SetActive(false);
+                go.transform.SetParent(parent, false);
+                go.SetActive(true);
+                return field;
             }
-            var field = go.GetComponent<TMP_InputField>();
-            if (field == null)
+            catch
             {
-                UnityEngine.Object.Destroy(go);
-                return null;
+                if (go != null)
+                    UnityEngine.Object.Destroy(go);
+                throw;
             }
-            // Fresh events: never inherit persistent listeners pointing at the search window.
-            field.onValueChanged = new TMP_InputField.OnChangeEvent();
-            field.onEndEdit = new TMP_InputField.SubmitEvent();
-            field.onSubmit = new TMP_InputField.SubmitEvent();
-            field.onSelect = new TMP_InputField.SelectionEvent();
-            field.onDeselect = new TMP_InputField.SelectionEvent();
-            return field;
+            finally
+            {
+                UnityEngine.Object.Destroy(holder);
+            }
         }
 
-        private static bool IsUnityUiType(Type type)
+        private static bool IsFieldUiComponent(MonoBehaviour behaviour)
         {
-            var ns = type.Namespace ?? string.Empty;
+            if (behaviour is Graphic || behaviour is Selectable || behaviour is TMP_Text || behaviour is TMP_InputField
+                || behaviour is ILayoutElement || behaviour is ILayoutController)
+                return true;
+            var ns = behaviour.GetType().Namespace ?? string.Empty;
             return ns.StartsWith("UnityEngine", StringComparison.Ordinal) || ns.StartsWith("TMPro", StringComparison.Ordinal);
         }
 

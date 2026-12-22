@@ -23,7 +23,6 @@ namespace StashSort.Ui
         private sealed class Original
         {
             public Item Item;
-            public float Alpha;
             public bool BorderChanged;
             public Color Border;
         }
@@ -96,8 +95,9 @@ namespace StashSort.Ui
                     // Destroyed, or pooled and reused for another item: the game re-initialised it.
                     if (view == null || view.Item != orig.Item)
                         continue;
+                    // Restore what the game's Transparency binding wants now, not a stale snapshot.
                     if (view.CanvasGroup != null)
-                        view.CanvasGroup.alpha = orig.Alpha;
+                        view.CanvasGroup.alpha = GameAlpha(view);
                     if (orig.BorderChanged && view._border != null)
                         view._border.color = orig.Border;
                 }
@@ -124,11 +124,14 @@ namespace StashSort.Ui
             Original orig;
             if (!_touched.TryGetValue(view, out orig) || orig.Item != item)
             {
-                orig = new Original { Item = item, Alpha = view.CanvasGroup.alpha };
+                orig = new Original { Item = item };
                 _touched[view] = orig;
             }
 
-            float alpha = self || viaContents ? 1f : DimAlpha;
+            // Matches keep the game's own transparency (e.g. unavailable items); non-matches are
+            // dimmed to at most DimAlpha.
+            float baseAlpha = GameAlpha(view);
+            float alpha = self || viaContents ? baseAlpha : Mathf.Min(baseAlpha, DimAlpha);
             if (!Mathf.Approximately(view.CanvasGroup.alpha, alpha))
                 view.CanvasGroup.alpha = alpha;
 
@@ -149,6 +152,30 @@ namespace StashSort.Ui
                 border.color = orig.Border;
                 orig.BorderChanged = false;
             }
+        }
+
+        /// <summary>
+        /// The alpha the game's <c>Transparency</c> binding currently asks for. The getter builds a fresh
+        /// unsubscribed <c>BindableFilter</c> whose value is computed from the live sources in its
+        /// constructor, so reading it has no side effects. Falls back to 1.
+        /// </summary>
+        private static float GameAlpha(ItemView view)
+        {
+            try
+            {
+                var transparency = view.Transparency;
+                if (transparency != null)
+                {
+                    var value = transparency.Value;
+                    if (!float.IsNaN(value))
+                        return Mathf.Clamp01(value);
+                }
+            }
+            catch (Exception)
+            {
+                // Some subclass binding failed to evaluate; fully opaque is the vanilla default.
+            }
+            return 1f;
         }
 
         private static bool HasMatchingContents(Item item, SearchQuery q)
