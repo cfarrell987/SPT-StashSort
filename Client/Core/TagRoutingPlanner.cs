@@ -31,8 +31,9 @@ namespace StashSort.Core
         public const string DocumentsCase = "590c60fc86f77412b13fddcf";
 
         /// <summary>
-        /// Tagged containers the item may move into, first choice first (grid order). Empty when the
-        /// item is itself a tagged container, or already sits in a container whose tag matches it.
+        /// Tagged containers the item may move into, first choice first: map tags before category and
+        /// query tags, then grid order. Empty when the item is itself a tagged container. An item
+        /// already in a container whose tag matches it is only offered better-ranked containers.
         /// Room, filter and lock checks are the game side's.
         /// </summary>
         public static List<TagTarget> CandidatesFor(TagSource source, IEnumerable<TagTarget> targets)
@@ -53,7 +54,12 @@ namespace StashSort.Core
                 return result;
             if (source.OwnRule != null && source.OwnRule.IsActive)
                 return result;
-            if (source.ContainerRule != null && source.ContainerRule.Matches(source.Item))
+            // Already in a matching tagged container: only a better-ranked one (a map tag over a
+            // category or query tag) may take it; never shuffle between equals.
+            int mustBeat = source.ContainerRule != null && source.ContainerRule.Matches(source.Item)
+                ? source.ContainerRule.Rank
+                : int.MaxValue;
+            if (mustBeat == 0)
                 return result;
 
             result.AddRange(targets.Where(t =>
@@ -62,10 +68,12 @@ namespace StashSort.Core
                 && t.Rule.IsActive
                 && t.Id != source.Item.Id
                 && t.Id != source.ContainerId
+                && t.Rule.Rank < mustBeat
                 && t.Rule.Matches(source.Item)));
 
             return result
-                .OrderBy(t => t.OrderInGrid)
+                .OrderBy(t => t.Rule.Rank)
+                .ThenBy(t => t.OrderInGrid)
                 .ThenBy(t => t.Id, StringComparer.Ordinal)
                 .ToList();
         }

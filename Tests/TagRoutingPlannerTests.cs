@@ -89,10 +89,10 @@ namespace StashSort.Tests
         }
 
         [Fact]
-        public void TwoMatchingTags_GridOrderThenStays()
+        public void TwoMatchingTags_MapFirstThenStays()
         {
             var targets = new[] { T("F", "Factory", 1), T("Q", "?key", 0) };
-            Assert.Equal(new[] { "Q", "F" }, Ids(TagRoutingPlanner.CandidatesFor(Key(ExitKey), targets)));
+            Assert.Equal(new[] { "F", "Q" }, Ids(TagRoutingPlanner.CandidatesFor(Key(ExitKey), targets)));
             Assert.Empty(TagRoutingPlanner.CandidatesFor(Key(ExitKey, "F", "Factory"), targets));
         }
 
@@ -130,6 +130,27 @@ namespace StashSort.Tests
             Assert.False(TagRoutingPlanner.ShouldEvict(taggedChild, null));
             Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C", "Interchange"), new HashSet<string> { "C" }));
             Assert.False(TagRoutingPlanner.ShouldEvict(null, null));
+        }
+
+        [Fact]
+        public void MapTagBeatsCategoryTag()
+        {
+            var r = TagRoutingPlanner.CandidatesFor(Key(CustomsKey), new[] { T("K", "Keys", 0), T("C", "Customs", 9) });
+            Assert.Equal(new[] { "C", "K" }, Ids(r));
+        }
+
+        [Fact]
+        public void MovesFromKeysCaseToMapCase()
+        {
+            var r = TagRoutingPlanner.CandidatesFor(Key(CustomsKey, "K", "Keys"), new[] { T("K", "Keys", 0), T("C", "Customs", 9) });
+            Assert.Equal(new[] { "C" }, Ids(r));
+        }
+
+        [Fact]
+        public void StaysBetweenEqualRanks()
+        {
+            Assert.Empty(TagRoutingPlanner.CandidatesFor(Key(CustomsKey, "K2", "Keys"), new[] { T("K1", "Keys", 0), T("K2", "Keys", 1) }));
+            Assert.Empty(TagRoutingPlanner.CandidatesFor(Key(CustomsKey, "Q", "?cat:Keys"), new[] { T("K1", "Keys", 0) }));
         }
 
         [Fact]
