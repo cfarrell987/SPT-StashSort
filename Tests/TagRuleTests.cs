@@ -76,7 +76,7 @@ namespace StashSort.Tests
         {
             var exit = Item(templateId: "5448ba0b4bdc2d02308b456c", c: Category.Keys);
             Assert.True(TagRule.Parse("Factory").Matches(exit));
-            Assert.True(TagRule.Parse("Shoreline").Matches(exit));
+            Assert.False(TagRule.Parse("Shoreline").Matches(exit));
             Assert.False(TagRule.Parse("Customs").Matches(exit));
             Assert.False(TagRule.Parse("Factory").Matches(Item(templateId: null)));
             Assert.False(TagRule.Parse("Factory").Matches(null));

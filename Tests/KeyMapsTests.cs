@@ -7,11 +7,17 @@ namespace StashSort.Tests
     public class KeyMapsTests
     {
         [Fact]
-        public void MultiMapKey()
+        public void DefaultDoorKeyArtifacts_PinnedToRealMap()
         {
-            var maps = KeyMaps.MapsOf("5448ba0b4bdc2d02308b456c");
-            Assert.Contains("Factory", maps);
-            Assert.Contains("Shoreline", maps);
+            // tarkov.dev lists these on unkeyed doors of many maps; overrides pin the real one.
+            Assert.Equal(new[] { "Factory" }, KeyMaps.MapsOf("5448ba0b4bdc2d02308b456c"));
+            Assert.Equal(new[] { "Lighthouse" }, KeyMaps.MapsOf("61aa5ba8018e9821b7368da9"));
+        }
+
+        [Fact]
+        public void DayAndNightVariantsMerge()
+        {
+            Assert.Equal(new[] { "Factory" }, KeyMaps.MapsOf("66acd6702b17692df20144c0"));
         }
 
         [Fact]

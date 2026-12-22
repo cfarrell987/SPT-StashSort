@@ -13,7 +13,7 @@ namespace StashSort.Core
 
         private static readonly Dictionary<string, string[]> _maps = new Dictionary<string, string[]>
         {
-            { "5448ba0b4bdc2d02308b456c", new[] { "Factory", "Ground Zero", "Lighthouse", "Shoreline", "Streets of Tarkov" } },
+            { "5448ba0b4bdc2d02308b456c", new[] { "Factory" } },
             { "5672c92d4bdc2d180f8b4567", new[] { "Customs" } },
             { "5780cda02459777b272ede61", new[] { "Customs" } },
             { "5780cf692459777de4559321", new[] { "Customs" } },
@@ -159,7 +159,7 @@ namespace StashSort.Core
             { "61aa5aed32a4743c3453d319", new[] { "Lighthouse" } },
             { "61aa5b518f5e7a39b41416e2", new[] { "Lighthouse" } },
             { "61aa5b7db225ac1ead7957c1", new[] { "Lighthouse" } },
-            { "61aa5ba8018e9821b7368da9", new[] { "Lighthouse", "Streets of Tarkov" } },
+            { "61aa5ba8018e9821b7368da9", new[] { "Lighthouse" } },
             { "61aa81fcb225ac1ead7957c3", new[] { "Lighthouse" } },
             { "62987c658081af308d7558c6", new[] { "Lighthouse" } },
             { "62987cb98081af308d7558c8", new[] { "Lighthouse" } },

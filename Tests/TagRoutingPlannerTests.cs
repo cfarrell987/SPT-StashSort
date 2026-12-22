@@ -8,7 +8,7 @@ namespace StashSort.Tests
     public class TagRoutingPlannerTests
     {
         private const string CustomsKey = "5780cf7f2459777de4559322";
-        private const string ExitKey = "5448ba0b4bdc2d02308b456c"; // Factory, Shoreline, ...
+        private const string ExitKey = "5448ba0b4bdc2d02308b456c"; // Factory
         private const string Documents = "590c60fc86f77412b13fddcf";
         private const string KeyTool = "59fafd4b86f7745ca07e1232";
 
@@ -89,10 +89,10 @@ namespace StashSort.Tests
         }
 
         [Fact]
-        public void MultiMapKey_EitherTag()
+        public void TwoMatchingTags_GridOrderThenStays()
         {
-            var targets = new[] { T("F", "Factory", 1), T("S", "Shoreline", 0) };
-            Assert.Equal(new[] { "S", "F" }, Ids(TagRoutingPlanner.CandidatesFor(Key(ExitKey), targets)));
+            var targets = new[] { T("F", "Factory", 1), T("Q", "?key", 0) };
+            Assert.Equal(new[] { "Q", "F" }, Ids(TagRoutingPlanner.CandidatesFor(Key(ExitKey), targets)));
             Assert.Empty(TagRoutingPlanner.CandidatesFor(Key(ExitKey, "F", "Factory"), targets));
         }
 
