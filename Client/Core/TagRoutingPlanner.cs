@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace StashSort.Core
+{
+    /// <summary>Where tagged containers may take items from, besides the loose grid.</summary>
+    public enum TagPullFrom { CasesOnly, AllContainers }
+
+    /// <summary>A tagged container on the sorted grid.</summary>
+    public sealed class TagTarget
+    {
+        public string Id { get; set; }
+        public TagRule Rule { get; set; } = TagRule.None;
+        public int OrderInGrid { get; set; }
+    }
+
+    /// <summary>A movable item, loose on the sorted grid or inside a top-level container.</summary>
+    public sealed class TagSource
+    {
+        public TagItem Item { get; set; }
+        /// <summary>The item's own tag rule (a tagged container never moves).</summary>
+        public TagRule OwnRule { get; set; } = TagRule.None;
+        /// <summary>Container the item sits in; null when loose on the sorted grid.</summary>
+        public string ContainerId { get; set; }
+        public TagRule ContainerRule { get; set; } = TagRule.None;
+    }
+
+    public static class TagRoutingPlanner
+    {
+        public const string DocumentsCase = "590c60fc86f77412b13fddcf";
+
+        /// <summary>
+        /// Tagged containers the item may move into, first choice first (grid order). Empty when the
+        /// item is itself a tagged container, or already sits in a container whose tag matches it.
+        /// Room, filter and lock checks are the game side's.
+        /// </summary>
+        public static List<TagTarget> CandidatesFor(TagSource source, IEnumerable<TagTarget> targets)
+        {
+            var result = new List<TagTarget>();
+            if (source == null || source.Item == null || targets == null)
+                return result;
+            if (source.OwnRule != null && source.OwnRule.IsActive)
+                return result;
+            if (source.ContainerRule != null && source.ContainerRule.Matches(source.Item))
+                return result;
+
+            result.AddRange(targets.Where(t =>
+                t != null
+                && t.Rule != null
+                && t.Rule.IsActive
+                && t.Id != source.Item.Id
+                && t.Id != source.ContainerId
+                && t.Rule.Matches(source.Item)));
+
+            return result
+                .OrderBy(t => t.OrderInGrid)
+                .ThenBy(t => t.Id, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Whether items may be taken out of a top-level container. Cases only leaves backpacks, rigs
+        /// and Documents cases without an active tag alone (players pack those by hand).
+        /// Locked containers are excluded by the game side.
+        /// </summary>
+        public static bool MayPullFrom(Category containerCategory, string containerTemplateId, TagRule containerRule, TagPullFrom pullFrom)
+        {
+            if (pullFrom == TagPullFrom.AllContainers)
+                return true;
+            if (containerCategory == Category.Backpacks || containerCategory == Category.Rigs)
+                return false;
+            if (containerTemplateId == DocumentsCase)
+                return containerRule != null && containerRule.IsActive;
+            return true;
+        }
+    }
+}
