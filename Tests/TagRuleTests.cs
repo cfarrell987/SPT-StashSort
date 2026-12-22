@@ -119,6 +119,17 @@ namespace StashSort.Tests
         }
 
         [Theory]
+        [InlineData("Weapons")]
+        [InlineData("guns")]
+        public void WeaponsTag_LeavesGrenadesToGrenadesTag(string tag)
+        {
+            var grenade = Item("F-1 hand grenade", "F-1", Category.Weapons);
+            grenade.IsGrenade = true;
+            Assert.False(TagRule.Parse(tag).Matches(grenade));
+            Assert.True(TagRule.Parse(tag).Matches(Item("AK-74N", "AK-74N", Category.Weapons)));
+        }
+
+        [Theory]
         [InlineData("Containers")]
         [InlineData("other")]
         public void Containers_Other_Ignored(string tag)

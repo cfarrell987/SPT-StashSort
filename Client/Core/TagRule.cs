@@ -208,7 +208,12 @@ namespace StashSort.Core
                 case TagRuleKind.Query:
                     return _query.Matches(item.Name, item.ShortName, item.Category);
                 case TagRuleKind.Category:
-                    return _grenades ? item.IsGrenade : item.Category == _category;
+                    if (_grenades)
+                        return item.IsGrenade;
+                    // Grenades classify as Weapons; they belong to a Grenades tag, not Weapons/Guns.
+                    if (_category == Category.Weapons && item.IsGrenade)
+                        return false;
+                    return item.Category == _category;
                 default:
                     return false;
             }
