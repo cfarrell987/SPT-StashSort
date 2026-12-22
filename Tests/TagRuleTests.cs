@@ -81,5 +81,58 @@ namespace StashSort.Tests
             Assert.False(TagRule.Parse("Factory").Matches(Item(templateId: null)));
             Assert.False(TagRule.Parse("Factory").Matches(null));
         }
+        [Theory]
+        [InlineData("meds", Category.Meds)]
+        [InlineData(" Medical ", Category.Meds)]
+        [InlineData("AMMO  boxes", Category.AmmoBoxes)]
+        [InlineData("ammo", Category.Ammo)]
+        [InlineData("mags", Category.Magazines)]
+        [InlineData("cash", Category.Money)]
+        [InlineData("mods", Category.WeaponParts)]
+        [InlineData("Weapon parts", Category.WeaponParts)]
+        [InlineData("guns", Category.Weapons)]
+        [InlineData("intel", Category.Info)]
+        [InlineData("Keys", Category.Keys)]
+        [InlineData("food", Category.Provisions)]
+        [InlineData("injectors", Category.Stims)]
+        [InlineData("plates", Category.Plates)]
+        public void Category_Forms(string tag, Category expected)
+        {
+            var r = TagRule.Parse(tag);
+            Assert.Equal(TagRuleKind.Category, r.Kind);
+            Assert.True(r.IsActive);
+            Assert.True(r.Matches(Item(c: expected)));
+            Assert.False(r.Matches(Item(c: expected == Category.Barter ? Category.Meds : Category.Barter)));
+        }
+
+        [Theory]
+        [InlineData("Grenades")]
+        [InlineData("throwables")]
+        public void Grenades_UseFlag(string tag)
+        {
+            var r = TagRule.Parse(tag);
+            Assert.Equal(TagRuleKind.Category, r.Kind);
+            var grenade = Item("F-1 hand grenade", "F-1", Category.Weapons);
+            grenade.IsGrenade = true;
+            Assert.True(r.Matches(grenade));
+            Assert.False(r.Matches(Item("AK-74N", "AK-74N", Category.Weapons)));
+        }
+
+        [Theory]
+        [InlineData("Containers")]
+        [InlineData("other")]
+        public void Containers_Other_Ignored(string tag)
+        {
+            Assert.Equal(TagRuleKind.None, TagRule.Parse(tag).Kind);
+        }
+
+        [Fact]
+        public void Rank_MapBeatsCategoryAndQuery()
+        {
+            Assert.True(TagRule.Parse("Customs").Rank < TagRule.Parse("Keys").Rank);
+            Assert.True(TagRule.Parse("Customs").Rank < TagRule.Parse("?cat:Keys").Rank);
+            Assert.Equal(TagRule.Parse("Keys").Rank, TagRule.Parse("?cat:Keys").Rank);
+            Assert.True(TagRule.Parse("Keys").Rank < TagRule.None.Rank);
+        }
     }
 }

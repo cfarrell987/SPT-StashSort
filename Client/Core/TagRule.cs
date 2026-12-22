@@ -12,9 +12,11 @@ namespace StashSort.Core
         public string Name { get; set; }
         public string ShortName { get; set; }
         public Category Category { get; set; }
+        /// <summary>A throwable (grenade); set by the game side from the template chain.</summary>
+        public bool IsGrenade { get; set; }
     }
 
-    public enum TagRuleKind { None, Map, Query }
+    public enum TagRuleKind { None, Map, Query, Category }
 
     /// <summary>Canonical map names and the tag forms that select each (whole tag, case ignored).</summary>
     public static class MapNames
@@ -49,29 +51,104 @@ namespace StashSort.Core
         /// <summary>Canonical map name the text names, or null.</summary>
         public static string Canonical(string text)
         {
+            string map;
+            var collapsed = Collapse(text);
+            return collapsed != null && _forms.TryGetValue(collapsed, out map) ? map : null;
+        }
+
+        /// <summary>Trimmed, inner whitespace collapsed to single spaces; null when blank.</summary>
+        internal static string Collapse(string text)
+        {
             if (string.IsNullOrWhiteSpace(text))
                 return null;
-            var collapsed = string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
-            string map;
-            return _forms.TryGetValue(collapsed, out map) ? map : null;
+            return string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        }
+    }
+
+    /// <summary>Plain category words a tag may be (whole tag, case ignored). Other and Containers are left out.</summary>
+    public static class CategoryTags
+    {
+        private static readonly Dictionary<string, Category> _forms =
+            new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "meds", Category.Meds },
+                { "medical", Category.Meds },
+                { "stims", Category.Stims },
+                { "injectors", Category.Stims },
+                { "provisions", Category.Provisions },
+                { "food", Category.Provisions },
+                { "ammo", Category.Ammo },
+                { "ammo boxes", Category.AmmoBoxes },
+                { "magazines", Category.Magazines },
+                { "mags", Category.Magazines },
+                { "keys", Category.Keys },
+                { "money", Category.Money },
+                { "cash", Category.Money },
+                { "info", Category.Info },
+                { "intel", Category.Info },
+                { "barter", Category.Barter },
+                { "weapons", Category.Weapons },
+                { "guns", Category.Weapons },
+                { "weapon parts", Category.WeaponParts },
+                { "mods", Category.WeaponParts },
+                { "plates", Category.Plates },
+                { "armor", Category.Armor },
+                { "rigs", Category.Rigs },
+                { "backpacks", Category.Backpacks },
+                { "headwear", Category.Headwear },
+                { "gear", Category.Gear },
+                { "special", Category.Special },
+            };
+
+        private static readonly HashSet<string> _grenades =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "grenades", "throwables" };
+
+        /// <summary>
+        /// True when the tag is a category word: <paramref name="category"/> is set, or
+        /// <paramref name="grenades"/> for the grenade words (grenades have no category of their own).
+        /// </summary>
+        public static bool TryParse(string text, out Category? category, out bool grenades)
+        {
+            category = null;
+            grenades = false;
+            var collapsed = MapNames.Collapse(text);
+            if (collapsed == null)
+                return false;
+            if (_grenades.Contains(collapsed))
+            {
+                grenades = true;
+                return true;
+            }
+            Category c;
+            if (_forms.TryGetValue(collapsed, out c))
+            {
+                category = c;
+                return true;
+            }
+            return false;
         }
     }
 
     /// <summary>
     /// A container tag read as a routing rule: a map name (that map's keys), a <c>?query</c> in the
-    /// grid-search syntax, or None for any other tag (the container behaves as untagged).
+    /// grid-search syntax, a category word (<see cref="CategoryTags"/>), or None for any other tag
+    /// (the container behaves as untagged).
     /// </summary>
     public sealed class TagRule
     {
         private static readonly TagRule _none = new TagRule(TagRuleKind.None, null, null);
 
         private readonly SearchQuery _query;
+        private readonly Category? _category;
+        private readonly bool _grenades;
 
-        private TagRule(TagRuleKind kind, string map, SearchQuery query)
+        private TagRule(TagRuleKind kind, string map, SearchQuery query, Category? category = null, bool grenades = false)
         {
             Kind = kind;
             Map = map;
             _query = query;
+            _category = category;
+            _grenades = grenades;
         }
 
         public TagRuleKind Kind { get; private set; }
@@ -80,6 +157,21 @@ namespace StashSort.Core
         public string Map { get; private set; }
 
         public bool IsActive { get { return Kind != TagRuleKind.None; } }
+
+        /// <summary>Lower wins when several tagged containers match: map tags beat category and query tags.</summary>
+        public int Rank
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case TagRuleKind.Map: return 0;
+                    case TagRuleKind.Query:
+                    case TagRuleKind.Category: return 1;
+                    default: return int.MaxValue;
+                }
+            }
+        }
 
         public static TagRule None { get { return _none; } }
 
@@ -95,7 +187,13 @@ namespace StashSort.Core
                 return query.IsEmpty ? _none : new TagRule(TagRuleKind.Query, null, query);
             }
             var map = MapNames.Canonical(text);
-            return map != null ? new TagRule(TagRuleKind.Map, map, null) : _none;
+            if (map != null)
+                return new TagRule(TagRuleKind.Map, map, null);
+            Category? category;
+            bool grenades;
+            if (CategoryTags.TryParse(text, out category, out grenades))
+                return new TagRule(TagRuleKind.Category, null, null, category, grenades);
+            return _none;
         }
 
         /// <summary>Whether the item itself (never its contents) belongs here.</summary>
@@ -109,6 +207,8 @@ namespace StashSort.Core
                     return KeyMaps.MapsOf(item.TemplateId).Contains(Map);
                 case TagRuleKind.Query:
                     return _query.Matches(item.Name, item.ShortName, item.Category);
+                case TagRuleKind.Category:
+                    return _grenades ? item.IsGrenade : item.Category == _category;
                 default:
                     return false;
             }
