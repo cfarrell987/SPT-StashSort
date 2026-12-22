@@ -71,6 +71,25 @@ namespace StashSort.Core
         }
 
         /// <summary>
+        /// Whether the item must leave its container even when no tagged container takes it: it sits
+        /// in a container with an active tag that doesn't match it (e.g. the case was retagged).
+        /// The game side then moves it loose onto the sorted grid, where case routing picks it up.
+        /// Tagged containers never move, and items of a container moved this pass are left alone.
+        /// </summary>
+        public static bool ShouldEvict(TagSource source, ISet<string> movedContainers)
+        {
+            if (source == null || source.Item == null || source.ContainerId == null)
+                return false;
+            if (source.OwnRule != null && source.OwnRule.IsActive)
+                return false;
+            if (movedContainers != null && movedContainers.Contains(source.ContainerId))
+                return false;
+            return source.ContainerRule != null
+                && source.ContainerRule.IsActive
+                && !source.ContainerRule.Matches(source.Item);
+        }
+
+        /// <summary>
         /// Whether items may be taken out of a top-level container. Cases only leaves backpacks, rigs
         /// and Documents cases without an active tag alone (players pack those by hand).
         /// Locked containers are excluded by the game side.

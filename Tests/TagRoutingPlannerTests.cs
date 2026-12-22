@@ -107,6 +107,32 @@ namespace StashSort.Tests
         }
 
         [Fact]
+        public void Evicts_NonMatchingItemFromTaggedContainer()
+        {
+            // Case retagged Customs -> Interchange: its Customs keys must leave.
+            Assert.True(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C", "Interchange"), null));
+        }
+
+        [Fact]
+        public void KeepsMatchingItem_AndItemsOfUntaggedOrIgnoredContainers()
+        {
+            Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C", "Customs"), null));
+            Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C"), null));
+            Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C", "Sell"), null));
+            Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey), null));
+        }
+
+        [Fact]
+        public void NeverEvicts_TaggedContainer_OrFromMovedContainer()
+        {
+            var taggedChild = Key(CustomsKey, "C", "Interchange");
+            taggedChild.OwnRule = TagRule.Parse("Woods");
+            Assert.False(TagRoutingPlanner.ShouldEvict(taggedChild, null));
+            Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C", "Interchange"), new HashSet<string> { "C" }));
+            Assert.False(TagRoutingPlanner.ShouldEvict(null, null));
+        }
+
+        [Fact]
         public void IgnoredTagTargetsSkipped()
         {
             Assert.Empty(TagRoutingPlanner.CandidatesFor(Key(CustomsKey), new[] { T("T", "Sell", 0) }));

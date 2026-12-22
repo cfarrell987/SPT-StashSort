@@ -23,6 +23,7 @@ namespace StashSort.Game
         {
             public int Nested;
             public int Tagged;
+            public int Evicted;
             public int Routed;
             public int Merged;
         }
@@ -51,7 +52,7 @@ namespace StashSort.Game
                 error = await MergeStacks(container, controller, counts);
 
             Plugin.Log.LogInfo(
-                $"StashSort pre-pass: nested {counts.Nested} bags, tagged {counts.Tagged} items, routed {counts.Routed} items, merged {counts.Merged} stacks"
+                $"StashSort pre-pass: nested {counts.Nested} bags, tagged {counts.Tagged} items (evicted {counts.Evicted}), routed {counts.Routed} items, merged {counts.Merged} stacks"
                 + (mergeNote != null ? " (" + mergeNote + ")" : "")
                 + (error != null ? "; stopped: " + error : ""));
             return error;
@@ -181,6 +182,8 @@ namespace StashSort.Game
         /// Moves items into top-level containers whose tag is a map name or a ?query: loose items,
         /// and items inside other top-level containers the "pull from" setting allows. An item stays
         /// in a container whose tag already matches it; tagged containers themselves never move.
+        /// Items a tagged container's tag doesn't match (it was retagged) go to a matching tagged
+        /// container, else loose onto the sorted grid for case routing.
         /// </summary>
         private static async Task<Error> RouteToTags(CompoundItem container, InventoryController controller, Counts counts)
         {
@@ -216,7 +219,10 @@ namespace StashSort.Game
                 if (source == null || source.PinLockState == EItemPinLockState.Locked)
                     continue;
                 var containerRule = rules[item];
-                if (!TagRoutingPlanner.MayPullFrom(ItemClassifier.Classify(source), source.TemplateId.ToString(), containerRule, pullFrom))
+                // A tagged container is always read, whatever the pull setting: items its tag no
+                // longer matches (it was retagged) must leave it.
+                if (!containerRule.IsActive
+                    && !TagRoutingPlanner.MayPullFrom(ItemClassifier.Classify(source), source.TemplateId.ToString(), containerRule, pullFrom))
                     continue;
                 string containerId = source.Id.ToString();
                 foreach (var child in source.Grids.SelectMany(g => g.Items).ToList())
@@ -236,6 +242,7 @@ namespace StashSort.Game
             var moved = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (item, source) in sources)
             {
+                bool placed = false;
                 foreach (var candidate in TagRoutingPlanner.CandidatesFor(source, targets, moved))
                 {
                     var target = targetById[candidate.Id];
@@ -249,8 +256,22 @@ namespace StashSort.Game
                         return error;
                     counts.Tagged++;
                     moved.Add(source.Item.Id);
+                    placed = true;
                     break;
                 }
+
+                if (placed || !TagRoutingPlanner.ShouldEvict(source, moved) || !CanReceive(item, container))
+                    continue;
+                // No tagged container wants it: put it loose on the sorted grid, where case
+                // routing (next step) or the layout takes care of it.
+                var loose = FindAddress(item, container, controller);
+                if (loose == null)
+                    continue; // no room: it stays where it is
+                var evictError = await Execute(ItemManipulator.Move(item, loose, controller, simulate: true), controller);
+                if (evictError != null)
+                    return evictError;
+                counts.Evicted++;
+                moved.Add(source.Item.Id);
             }
             return null;
         }
