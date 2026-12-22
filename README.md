@@ -72,7 +72,8 @@ The "quest-needed items first" ordering from the design spec is not available ye
   | `Plates`, `Armor`, `Rigs`, `Backpacks`, `Headwear`, `Gear`, `Special` | That category |
 
   `Other` and `Containers` are not tags. **If you already tagged a container with one of these words, it takes part after you update:** it collects that category, and anything else in it is moved out on the next Sort. Rename the tag ("Gear kit", say) to keep it as a plain label.
-- **Any other tag** ("Sell", "Junk") is ignored, and the container behaves as if untagged.
+- **`Sell`** (or `Dupes`, `Duplicates`) collects duplicate keys; see below. **If you already have a container tagged "Sell"**, the next Sort moves everything in it that isn't a duplicate key out. Rename the tag first if you want to keep its contents.
+- **Any other tag** ("Junk", "Bitcoin") is ignored, and the container behaves as if untagged.
 
 How tagged containers fill up:
 
@@ -80,6 +81,7 @@ How tagged containers fill up:
 - **Which container wins:** map tags beat category and `?` tags. After that, the container nearest the top-left of the grid wins. An item in a container whose tag matches it stays there unless a better-ranked tag also matches. With a `Keys` case and a `Customs` case, for example, Customs keys go to the Customs case, and any already in the Keys case move over. Items never shuffle between containers of equal rank. `Weapons`/`Guns` tags leave grenades to a `Grenades` tag.
 - **What gets moved out:** anything in a tagged container that its tag doesn't match is moved out. That's true for tagged backpacks and rigs too, whatever the pull setting. Say you retag `Customs` to `Interchange`: the Customs keys go to another tagged container that matches them, or else loose onto the grid, where case routing puts them in your Key case or Key tool as usual. Removing a tag, or changing it to an ignored one, leaves the contents where they are.
 - **Everything else:** tagged containers win over every untagged case and are never moved by the other pre-sort steps. A tagged Documents case takes part even though Documents cases are not routed into otherwise. Tagged containers inside other containers are not filled.
+- **Duplicate keys:** a tagged container keeps one copy of each key. The copy kept is a pinned or locked one if there is one, otherwise the one with the most uses left. Extra copies go to a `Sell` container, else to a `Keys` container. If neither takes them, a copy that was in the tagged container (or in another tagged container whose tag doesn't match it) goes loose onto the grid, where case routing puts it in an untagged Key tool or Key case. A copy that was loose or in an untagged case stays where it is. Copies in a `Keys` container go to `Sell` if there is one, and otherwise stay. This applies to keys and keycards only. A `Sell` container receives nothing but duplicate keys, and moves out anything else.
 
 **Grid search.** A search field on the stash dims items that do not match and highlights containers that hold a match. Matching is a case-insensitive substring of the item name. Prefix a term with `cat:` to filter by category, for example `cat:Meds`. Valid categories:
 

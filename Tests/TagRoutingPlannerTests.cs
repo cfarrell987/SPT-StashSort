@@ -118,7 +118,7 @@ namespace StashSort.Tests
         {
             Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C", "Customs"), null));
             Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C"), null));
-            Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C", "Sell"), null));
+            Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey, "C", "Junk"), null));
             Assert.False(TagRoutingPlanner.ShouldEvict(Key(CustomsKey), null));
         }
 
@@ -173,7 +173,7 @@ namespace StashSort.Tests
             Assert.False(TagRoutingPlanner.MayPullFrom(Category.Backpacks, "bag", none, TagPullFrom.CasesOnly));
             Assert.False(TagRoutingPlanner.MayPullFrom(Category.Rigs, "rig", none, TagPullFrom.CasesOnly));
             Assert.False(TagRoutingPlanner.MayPullFrom(Category.Containers, Documents, none, TagPullFrom.CasesOnly));
-            Assert.False(TagRoutingPlanner.MayPullFrom(Category.Containers, Documents, TagRule.Parse("Sell"), TagPullFrom.CasesOnly));
+            Assert.False(TagRoutingPlanner.MayPullFrom(Category.Containers, Documents, TagRule.Parse("Junk"), TagPullFrom.CasesOnly));
             Assert.True(TagRoutingPlanner.MayPullFrom(Category.Containers, Documents, TagRule.Parse("Customs"), TagPullFrom.CasesOnly));
             Assert.True(TagRoutingPlanner.MayPullFrom(Category.Containers, KeyTool, none, TagPullFrom.CasesOnly));
         }

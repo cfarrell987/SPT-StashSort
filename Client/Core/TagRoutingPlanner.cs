@@ -24,6 +24,21 @@ namespace StashSort.Core
         /// <summary>Container the item sits in; null when loose on the sorted grid.</summary>
         public string ContainerId { get; set; }
         public TagRule ContainerRule { get; set; } = TagRule.None;
+        /// <summary>Pinned/locked (or holding such): counted as a copy where it sits, never moved.</summary>
+        public bool Fixed { get; set; }
+    }
+
+    /// <summary>What to do with a duplicate key instead of normal routing.</summary>
+    public sealed class TagDuplicate
+    {
+        /// <summary>Leave it where it is.</summary>
+        public bool Stay { get; set; }
+        /// <summary>Containers to try in order (Sell, then Keys).</summary>
+        public List<TagTarget> Destinations { get; set; } = new List<TagTarget>();
+        /// <summary>When no destination takes it, put it loose on the sorted grid (it is leaving its home).</summary>
+        public bool EvictIfNone { get; set; }
+        /// <summary>The copy kept for this key in its home; the game side moves it right after this one leaves.</summary>
+        public string KeeperId { get; set; }
     }
 
     public static class TagRoutingPlanner
@@ -48,7 +63,7 @@ namespace StashSort.Core
         public static List<TagTarget> CandidatesFor(TagSource source, IEnumerable<TagTarget> targets, ISet<string> movedContainers)
         {
             var result = new List<TagTarget>();
-            if (source == null || source.Item == null || targets == null)
+            if (source == null || source.Item == null || targets == null || source.Fixed)
                 return result;
             if (source.ContainerId != null && movedContainers != null && movedContainers.Contains(source.ContainerId))
                 return result;
@@ -79,6 +94,102 @@ namespace StashSort.Core
         }
 
         /// <summary>
+        /// Duplicate keys, keyed by item id: for each (home container, key template) one copy stays and
+        /// the others get a <see cref="TagDuplicate"/> decision. A key's home is the tagged, non-Sell
+        /// container it would end up in (its first candidate, else the matching tagged container it
+        /// sits in). Keeper: a fixed copy, else most uses left, then already home, then lowest id.
+        /// Duplicates go to Sell containers, then Keys containers (not when home is a Keys container).
+        /// </summary>
+        public static Dictionary<string, TagDuplicate> Duplicates(IEnumerable<TagSource> sources, IReadOnlyList<TagTarget> targets)
+        {
+            var result = new Dictionary<string, TagDuplicate>(StringComparer.Ordinal);
+            if (sources == null || targets == null)
+                return result;
+            var byId = new Dictionary<string, TagTarget>(StringComparer.Ordinal);
+            foreach (var t in targets)
+                if (t != null && t.Id != null && t.Rule != null)
+                    byId[t.Id] = t;
+            Func<IEnumerable<TagTarget>, List<TagTarget>> inOrder = ts => ts
+                .OrderBy(t => t.OrderInGrid).ThenBy(t => t.Id, StringComparer.Ordinal).ToList();
+            var sells = inOrder(byId.Values.Where(t => t.Rule.Kind == TagRuleKind.Sell));
+            var keysCases = inOrder(byId.Values.Where(t => t.Rule.IsKeysCategory));
+
+            var groups = new Dictionary<string, List<TagSource>>(StringComparer.Ordinal);
+            foreach (var s in sources)
+            {
+                if (s == null || s.Item == null || s.Item.Category != Category.Keys || s.Item.TemplateId == null)
+                    continue;
+                string home = HomeOf(s, targets, byId);
+                if (home == null)
+                    continue;
+                List<TagSource> list;
+                var key = home + "|" + s.Item.TemplateId;
+                if (!groups.TryGetValue(key, out list))
+                    groups[key] = list = new List<TagSource>();
+                list.Add(s);
+            }
+
+            foreach (var kv in groups)
+            {
+                var copies = kv.Value;
+                if (copies.Count < 2)
+                    continue;
+                var home = byId[kv.Key.Substring(0, kv.Key.IndexOf('|'))];
+                bool keysHome = home.Rule.IsKeysCategory;
+                var dests = sells.Concat(keysHome ? Enumerable.Empty<TagTarget>() : keysCases)
+                    .Where(t => t.Id != home.Id).ToList();
+                if (keysHome && dests.Count == 0)
+                    continue; // a Keys container without a Sell container may hold copies
+
+                var keepers = copies.Where(c => c.Fixed).ToList();
+                if (keepers.Count == 0)
+                {
+                    keepers.Add(copies
+                        .OrderByDescending(c => c.Item.UsesLeft)
+                        .ThenBy(c => c.ContainerId == home.Id ? 0 : 1)
+                        .ThenBy(c => c.Item.Id, StringComparer.Ordinal)
+                        .First());
+                }
+
+                foreach (var dup in copies)
+                {
+                    if (dup.Fixed || keepers.Contains(dup))
+                        continue;
+                    bool inHome = dup.ContainerId == home.Id;
+                    int at = dests.FindIndex(t => t.Id == dup.ContainerId);
+                    var better = at >= 0 ? dests.Take(at).ToList() : dests;
+                    // Leaving its home, or sitting in a tagged container whose tag doesn't match it:
+                    // it must not stay, so it goes loose when no destination takes it.
+                    bool strayInTagged = !inHome && at < 0 && ShouldEvict(dup, null);
+                    var decision = new TagDuplicate
+                    {
+                        Destinations = better,
+                        EvictIfNone = (inHome && !keysHome) || strayInTagged,
+                        KeeperId = keepers[0].Fixed ? null : keepers[0].Item.Id,
+                    };
+                    decision.Stay = better.Count == 0 && !decision.EvictIfNone;
+                    result[dup.Item.Id] = decision;
+                }
+            }
+            return result;
+        }
+
+        private static string HomeOf(TagSource s, IReadOnlyList<TagTarget> targets, Dictionary<string, TagTarget> byId)
+        {
+            TagTarget container;
+            bool inTagged = s.ContainerId != null && byId.TryGetValue(s.ContainerId, out container)
+                && container.Rule.Kind != TagRuleKind.Sell;
+            if (s.Fixed)
+                return inTagged ? s.ContainerId : null;
+            var first = CandidatesFor(s, targets).FirstOrDefault();
+            if (first != null)
+                return first.Id;
+            if (inTagged && s.ContainerRule != null && s.ContainerRule.Matches(s.Item))
+                return s.ContainerId;
+            return null;
+        }
+
+        /// <summary>
         /// Whether the item must leave its container even when no tagged container takes it: it sits
         /// in a container with an active tag that doesn't match it (e.g. the case was retagged).
         /// The game side then moves it loose onto the sorted grid, where case routing picks it up.
@@ -86,7 +197,7 @@ namespace StashSort.Core
         /// </summary>
         public static bool ShouldEvict(TagSource source, ISet<string> movedContainers)
         {
-            if (source == null || source.Item == null || source.ContainerId == null)
+            if (source == null || source.Item == null || source.ContainerId == null || source.Fixed)
                 return false;
             if (source.OwnRule != null && source.OwnRule.IsActive)
                 return false;

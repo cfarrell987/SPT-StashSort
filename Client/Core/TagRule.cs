@@ -14,9 +14,11 @@ namespace StashSort.Core
         public Category Category { get; set; }
         /// <summary>A throwable (grenade); set by the game side from the template chain.</summary>
         public bool IsGrenade { get; set; }
+        /// <summary>Uses left on a key; <see cref="int.MaxValue"/> for unlimited or non-keys.</summary>
+        public int UsesLeft { get; set; } = int.MaxValue;
     }
 
-    public enum TagRuleKind { None, Map, Query, Category }
+    public enum TagRuleKind { None, Map, Query, Category, Sell }
 
     /// <summary>Canonical map names and the tag forms that select each (whole tag, case ignored).</summary>
     public static class MapNames
@@ -137,6 +139,10 @@ namespace StashSort.Core
     public sealed class TagRule
     {
         private static readonly TagRule _none = new TagRule(TagRuleKind.None, null, null);
+        private static readonly TagRule _sell = new TagRule(TagRuleKind.Sell, null, null);
+
+        private static readonly HashSet<string> _sellForms =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sell", "dupes", "duplicates" };
 
         private readonly SearchQuery _query;
         private readonly Category? _category;
@@ -157,6 +163,12 @@ namespace StashSort.Core
         public string Map { get; private set; }
 
         public bool IsActive { get { return Kind != TagRuleKind.None; } }
+
+        /// <summary>The plain <c>Keys</c> category tag: the fallback home for duplicate keys.</summary>
+        public bool IsKeysCategory
+        {
+            get { return Kind == TagRuleKind.Category && !_grenades && _category == Category.Keys; }
+        }
 
         /// <summary>Lower wins when several tagged containers match: map tags beat category and query tags.</summary>
         public int Rank
@@ -186,6 +198,9 @@ namespace StashSort.Core
                 var query = SearchQuery.Parse(text.Substring(1));
                 return query.IsEmpty ? _none : new TagRule(TagRuleKind.Query, null, query);
             }
+            var collapsed = MapNames.Collapse(text);
+            if (collapsed != null && _sellForms.Contains(collapsed))
+                return _sell; // receives duplicate keys only (see TagRoutingPlanner.Duplicates)
             var map = MapNames.Canonical(text);
             if (map != null)
                 return new TagRule(TagRuleKind.Map, map, null);

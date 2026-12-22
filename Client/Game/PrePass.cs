@@ -24,6 +24,7 @@ namespace StashSort.Game
             public int Nested;
             public int Tagged;
             public int Evicted;
+            public int Duplicates;
             public int Routed;
             public int Merged;
         }
@@ -52,7 +53,7 @@ namespace StashSort.Game
                 error = await MergeStacks(container, controller, counts);
 
             Plugin.Log.LogInfo(
-                $"StashSort pre-pass: nested {counts.Nested} bags, tagged {counts.Tagged} items (evicted {counts.Evicted}), routed {counts.Routed} items, merged {counts.Merged} stacks"
+                $"StashSort pre-pass: nested {counts.Nested} bags, tagged {counts.Tagged} items (evicted {counts.Evicted}, duplicates {counts.Duplicates}), routed {counts.Routed} items, merged {counts.Merged} stacks"
                 + (mergeNote != null ? " (" + mergeNote + ")" : "")
                 + (error != null ? "; stopped: " + error : ""));
             return error;
@@ -227,7 +228,9 @@ namespace StashSort.Game
                 string containerId = source.Id.ToString();
                 foreach (var child in source.Grids.SelectMany(g => g.Items).ToList())
                 {
-                    if (!CanMove(child))
+                    bool movable = CanMove(child);
+                    // Pinned/locked items in a tagged container still count as copies (duplicate keys).
+                    if (!movable && !containerRule.IsActive)
                         continue;
                     sources.Add((child, new TagSource
                     {
@@ -235,35 +238,67 @@ namespace StashSort.Game
                         OwnRule = Tags.RuleOf(child),
                         ContainerId = containerId,
                         ContainerRule = containerRule,
+                        Fixed = !movable,
                     }));
                 }
             }
 
+            var duplicates = TagRoutingPlanner.Duplicates(sources.Select(x => x.Source), targets);
             var moved = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var (item, source) in sources)
+            // Duplicates leave first, each followed straight away by the copy kept in its place, so
+            // nothing else takes the freed slot. Then everything else.
+            var byItemId = sources.ToDictionary(x => x.Source.Item.Id, StringComparer.Ordinal);
+            var ordered = new List<(Item Item, TagSource Source)>();
+            var queued = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var x in sources)
             {
+                TagDuplicate d;
+                if (!duplicates.TryGetValue(x.Source.Item.Id, out d) || !queued.Add(x.Source.Item.Id))
+                    continue;
+                ordered.Add(x);
+                if (d.KeeperId != null && byItemId.ContainsKey(d.KeeperId) && queued.Add(d.KeeperId))
+                    ordered.Add(byItemId[d.KeeperId]);
+            }
+            ordered.AddRange(sources.Where(x => queued.Add(x.Source.Item.Id)));
+            foreach (var (item, source) in ordered)
+            {
+                if (source.Fixed)
+                    continue;
+                if (source.ContainerId != null && moved.Contains(source.ContainerId))
+                    continue; // its container moved this pass: don't reach two levels deep
+
+                TagDuplicate dup;
+                bool isDuplicate = duplicates.TryGetValue(source.Item.Id, out dup);
+                if (isDuplicate && dup.Stay)
+                    continue;
+                var choices = isDuplicate ? dup.Destinations : TagRoutingPlanner.CandidatesFor(source, targets, moved);
+
                 bool placed = false;
-                foreach (var candidate in TagRoutingPlanner.CandidatesFor(source, targets, moved))
+                foreach (var candidate in choices)
                 {
                     var target = targetById[candidate.Id];
                     if (!CanReceive(item, target))
                         continue;
                     var address = FindAddress(item, target, controller);
                     if (address == null)
-                        continue; // full or filtered: try the next tagged container
+                        continue; // full or filtered: try the next one
                     var error = await Execute(ItemManipulator.Move(item, address, controller, simulate: true), controller);
                     if (error != null)
                         return error;
-                    counts.Tagged++;
+                    if (isDuplicate)
+                        counts.Duplicates++;
+                    else
+                        counts.Tagged++;
                     moved.Add(source.Item.Id);
                     placed = true;
                     break;
                 }
 
-                if (placed || !TagRoutingPlanner.ShouldEvict(source, moved) || !CanReceive(item, container))
+                bool evict = isDuplicate ? dup.EvictIfNone : TagRoutingPlanner.ShouldEvict(source, moved);
+                if (placed || !evict || !CanReceive(item, container))
                     continue;
-                // No tagged container wants it: put it loose on the sorted grid, where case
-                // routing (next step) or the layout takes care of it.
+                // Nothing tagged takes it: put it loose on the sorted grid, where case routing
+                // (next step) or the layout takes care of it.
                 var loose = FindAddress(item, container, controller);
                 if (loose == null)
                     continue; // no room: it stays where it is
@@ -302,7 +337,25 @@ namespace StashSort.Game
                 ShortName = item.ShortName.Localized(),
                 Category = ItemClassifier.Classify(item),
                 IsGrenade = ItemClassifier.IsThrowable(item),
+                UsesLeft = UsesLeft(item),
             };
+        }
+
+        /// <summary>Uses left on a key; int.MaxValue for unlimited keys, non-keys or when unreadable.</summary>
+        private static int UsesLeft(Item item)
+        {
+            try
+            {
+                var key = item.GetItemComponent<KeyComponent>();
+                if (key == null)
+                    return int.MaxValue;
+                int max = key.Template.MaximumNumberOfUsage;
+                return max > 0 ? Math.Max(0, max - key.NumberOfUsages) : int.MaxValue;
+            }
+            catch (Exception)
+            {
+                return int.MaxValue;
+            }
         }
 
         /// <summary>

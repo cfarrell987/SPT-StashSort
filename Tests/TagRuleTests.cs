@@ -38,7 +38,6 @@ namespace StashSort.Tests
         [InlineData(null)]
         [InlineData("")]
         [InlineData("  ")]
-        [InlineData("Sell")]
         [InlineData("Junk")]
         [InlineData("?")]
         [InlineData("?   ")]
@@ -144,6 +143,26 @@ namespace StashSort.Tests
             Assert.True(TagRule.Parse("Customs").Rank < TagRule.Parse("?cat:Keys").Rank);
             Assert.Equal(TagRule.Parse("Keys").Rank, TagRule.Parse("?cat:Keys").Rank);
             Assert.True(TagRule.Parse("Keys").Rank < TagRule.None.Rank);
+        }
+        [Theory]
+        [InlineData("Sell")]
+        [InlineData(" dupes ")]
+        [InlineData("DUPLICATES")]
+        public void Sell_IsActiveButMatchesNothing(string tag)
+        {
+            var r = TagRule.Parse(tag);
+            Assert.Equal(TagRuleKind.Sell, r.Kind);
+            Assert.True(r.IsActive);
+            Assert.False(r.Matches(Item(c: Category.Keys, templateId: "5780cf7f2459777de4559322")));
+        }
+
+        [Fact]
+        public void IsKeysCategory_OnlyForKeysTag()
+        {
+            Assert.True(TagRule.Parse("Keys").IsKeysCategory);
+            Assert.False(TagRule.Parse("Meds").IsKeysCategory);
+            Assert.False(TagRule.Parse("?cat:Keys").IsKeysCategory);
+            Assert.False(TagRule.Parse("Customs").IsKeysCategory);
         }
     }
 }
