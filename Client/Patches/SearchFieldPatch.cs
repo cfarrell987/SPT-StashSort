@@ -22,7 +22,7 @@ namespace StashSort.Patches
     {
         private const string Placeholder = "Filter stash…";
         private const float FieldWidth = 180f;
-        private const float Gap = 6f;
+        internal const float MinFieldWidth = 90f;
 
         protected override MethodBase GetTargetMethod()
         {
@@ -57,6 +57,7 @@ namespace StashSort.Patches
                         host = __instance.gameObject.AddComponent<FilterFieldHost>();
                     host.Field = input.gameObject.AddComponent<FilterField>();
                     host.Field.Init(input, __instance.transform);
+                    host.Field.SetAnchors(__instance._sortingTableTab, __instance._searchTab, __instance._moneyCountPanel);
                 }
                 host.Field.gameObject.SetActive(true);
             }
@@ -66,12 +67,19 @@ namespace StashSort.Patches
             }
         }
 
+        // The field lives in the stash header row (next to the Search / Sort table tabs) and is
+        // excluded from that row's layout group, so no vanilla control moves. FilterField
+        // positions it right of the Sort table tab every frame.
         private static TMP_InputField CreateField(SimpleStashPanel panel, GridSortPanel sortPanel)
         {
-            var sortRect = sortPanel.transform as RectTransform;
-            var parent = sortPanel.transform.parent;
-            if (sortRect == null || parent == null)
+            Transform anchor = panel._sortingTableTab != null ? panel._sortingTableTab.transform
+                : panel._searchTab != null ? panel._searchTab.transform : null;
+            var parent = anchor != null ? anchor.parent : null;
+            if (parent == null)
+            {
+                Plugin.Log.LogWarning("Stash header not found; the stash filter field is not shown.");
                 return null;
+            }
 
             TMP_InputField field = null;
             var template = FindTemplate();
@@ -91,7 +99,7 @@ namespace StashSort.Patches
                 field = BuildMinimal(panel, parent);
 
             field.gameObject.name = "StashSortFilter";
-            field.transform.SetSiblingIndex(sortRect.GetSiblingIndex() + 1);
+            field.transform.SetAsLastSibling();
             field.lineType = TMP_InputField.LineType.SingleLine;
             field.characterLimit = 64;
             field.text = string.Empty;
@@ -99,7 +107,15 @@ namespace StashSort.Patches
             if (placeholder != null)
                 placeholder.text = Placeholder;
 
-            Layout(field, sortRect, parent);
+            var element = field.GetComponent<LayoutElement>();
+            if (element == null)
+                element = field.gameObject.AddComponent<LayoutElement>();
+            element.ignoreLayout = true;
+
+            var rect = (RectTransform)field.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0f, 0.5f);
+            rect.sizeDelta = new Vector2(FieldWidth, 24f);
             return field;
         }
 
@@ -232,35 +248,6 @@ namespace StashSort.Patches
             rect.offsetMin = new Vector2(padX, padY);
             rect.offsetMax = new Vector2(-padX, -padY);
         }
-
-        // Sibling right after the Sort panel. With a layout group the LayoutElement sizes it;
-        // otherwise it is placed manually just left of the Sort panel, vertically centred on it.
-        private static void Layout(TMP_InputField field, RectTransform sortRect, Transform parent)
-        {
-            var rect = (RectTransform)field.transform;
-            float height = sortRect.rect.height > 1f ? sortRect.rect.height : 24f;
-
-            var element = field.GetComponent<LayoutElement>();
-            if (element == null)
-                element = field.gameObject.AddComponent<LayoutElement>();
-            element.minWidth = FieldWidth;
-            element.preferredWidth = FieldWidth;
-            element.flexibleWidth = 0f;
-            element.preferredHeight = height;
-            element.ignoreLayout = false;
-
-            if (parent.GetComponent<LayoutGroup>() != null)
-                return;
-
-            var anchor = (sortRect.anchorMin + sortRect.anchorMax) * 0.5f;
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = new Vector2(1f, 0.5f);
-            rect.sizeDelta = new Vector2(FieldWidth, height);
-            var sortBounds = sortRect.rect;
-            var sortPos = sortRect.localPosition;
-            rect.localPosition = new Vector3(sortPos.x + sortBounds.xMin - Gap, sortPos.y + sortBounds.center.y, 0f);
-        }
     }
 
     /// <summary>Clears the filter when the stash panel closes so other screens aren't left dimmed.</summary>
@@ -342,6 +329,10 @@ namespace StashSort.Patches
         private SearchQuery _query;
         private float _nextApply;
         private bool _focusedLastFrame;
+        private RectTransform _tableTab;
+        private RectTransform _searchTab;
+        private RectTransform _money;
+        private readonly Vector3[] _corners = new Vector3[4];
 
         public bool IsTyping
         {
@@ -353,6 +344,47 @@ namespace StashSort.Patches
             _input = input;
             _root = root;
             _input.onValueChanged.AddListener(OnTextChanged);
+        }
+
+        public void SetAnchors(Component tableTab, Component searchTab, Component money)
+        {
+            _tableTab = tableTab != null ? tableTab.transform as RectTransform : null;
+            _searchTab = searchTab != null ? searchTab.transform as RectTransform : null;
+            _money = money != null ? money.transform as RectTransform : null;
+            Reposition();
+        }
+
+        // Right of the Sort table tab (or the Search tab when the table tab is hidden), same
+        // height, stretching up to the money panel. Header layout can change, so this runs
+        // every frame; it is a handful of vector maths.
+        private void Reposition()
+        {
+            var rect = transform as RectTransform;
+            var parent = rect != null ? rect.parent as RectTransform : null;
+            if (parent == null)
+                return;
+            var anchor = _tableTab != null && _tableTab.gameObject.activeInHierarchy ? _tableTab
+                : _searchTab != null && _searchTab.gameObject.activeInHierarchy ? _searchTab : null;
+            if (anchor == null)
+                return;
+
+            anchor.GetWorldCorners(_corners); // 0 bottom-left, 1 top-left, 2 top-right, 3 bottom-right
+            var bottomRight = parent.InverseTransformPoint(_corners[3]);
+            var topRight = parent.InverseTransformPoint(_corners[2]);
+            float left = bottomRight.x + 6f;
+            float height = Mathf.Max(16f, topRight.y - bottomRight.y);
+            float width = 180f;
+
+            if (_money != null && _money.gameObject.activeInHierarchy)
+            {
+                _money.GetWorldCorners(_corners);
+                float limit = parent.InverseTransformPoint(_corners[0]).x - 6f;
+                if (limit > left)
+                    width = Mathf.Clamp(limit - left, SearchFieldPatch.MinFieldWidth, 180f);
+            }
+
+            rect.sizeDelta = new Vector2(width, height);
+            rect.localPosition = new Vector3(left, (topRight.y + bottomRight.y) * 0.5f, 0f);
         }
 
         public void ClearText()
@@ -406,6 +438,7 @@ namespace StashSort.Patches
             {
                 if (_input == null)
                     return;
+                Reposition();
                 if (Input.GetKeyDown(KeyCode.Escape) && IsTyping)
                     ClearText();
                 _focusedLastFrame = _input.isFocused;
