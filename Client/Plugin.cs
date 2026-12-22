@@ -27,6 +27,13 @@ namespace StashSort
             new SortLayoutPatch().Enable();
             new SortButtonPatch().Enable();
             var compat = Compat.Read();
+            if (compat.ShouldWeQuickMove)
+                new QuickMovePatch().Enable();
+            if (compat.QuickMoveModPresent)
+            {
+                Log.LogWarning("QuickMoveToContainer detected: StashSort's quick move is disabled. Remove QuickMoveToContainer so Ctrl-click can equip.");
+                new QuickMoveNoticePatch().Enable();
+            }
             Log.LogInfo($"StashSort {PluginInfo.Version} loaded. UI Fixes: {compat.UiFixesPresent} (stack before sort: {compat.UiFixesStackBeforeSort}), QuickMoveToContainer: {compat.QuickMoveModPresent}");
         }
     }
