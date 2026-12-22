@@ -62,7 +62,7 @@ namespace StashSort.Game
                 var bag = item as CompoundItem;
                 if (bag == null || ItemClassifier.Classify(item) != Category.Backpacks)
                     continue;
-                var sortItem = ItemClassifier.ToSortItem(item, !GridAdapter.IsMovable(item));
+                var sortItem = ItemClassifier.ToSortItem(item, !CanMove(item));
                 byId[sortItem.Id] = bag;
                 bags.Add(new BagInfo
                 {
@@ -82,7 +82,7 @@ namespace StashSort.Game
             {
                 var innerItem = byId[inner.Id];
                 var outerItem = byId[outer.Id];
-                if (!GridAdapter.IsMovable(innerItem) || !CanReceive(innerItem, outerItem))
+                if (!CanMove(innerItem) || !CanReceive(innerItem, outerItem))
                     continue;
                 var address = FindAddress(innerItem, outerItem, controller);
                 if (address == null)
@@ -115,7 +115,7 @@ namespace StashSort.Game
                 string caseType = CaseTypes.TypeOf(item.TemplateId.ToString());
                 if (caseType == null)
                 {
-                    if (GridAdapter.IsMovable(item))
+                    if (CanMove(item))
                     {
                         var sortItem = ItemClassifier.ToSortItem(item, false);
                         itemsById[sortItem.Id] = item;
@@ -227,6 +227,17 @@ namespace StashSort.Game
         private static List<Item> TopLevel(CompoundItem container)
         {
             return container.Grids.SelectMany(g => g.Items).ToList();
+        }
+
+        /// <summary>
+        /// The item is Free and nothing inside it is pinned or locked. Moving an item carries its
+        /// contents and Move resets pinned descendants to Free, so either would break the
+        /// "pinned/locked never move, PinLockState never changes" rule.
+        /// </summary>
+        private static bool CanMove(Item item)
+        {
+            return GridAdapter.IsMovable(item)
+                && !item.GetAllItems().Any(i => !ReferenceEquals(i, item) && i.PinLockState != EItemPinLockState.Free);
         }
 
         /// <summary>Target is not locked, not the item, and not inside the item.</summary>

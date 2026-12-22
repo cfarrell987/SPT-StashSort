@@ -52,39 +52,41 @@ namespace StashSort.Patches
         // Never throws: every exception is caught and logged here (the task is not awaited).
         private static async Task RunAsync(GridSortPanel panel, CompoundItem item, InventoryController controller)
         {
-            if (panel == null || InProgress(panel))
-                return;
-
             try
             {
-                panel.ChangeProgress(true);
-                var error = await PrePass.Run(item, controller);
-                if (error != null)
+                if (panel == null || InProgress(panel))
+                    return;
+
+                try
                 {
-                    var inventoryError = error as InventoryError;
-                    NotificationManager.DisplayWarningNotification(
-                        inventoryError != null ? inventoryError.GetLocalizedDescription() : error.ToString());
+                    panel.ChangeProgress(true);
+                    var error = await PrePass.Run(item, controller);
+                    if (error != null)
+                    {
+                        var inventoryError = error as InventoryError;
+                        NotificationManager.DisplayWarningNotification(
+                            inventoryError != null ? inventoryError.GetLocalizedDescription() : error.ToString());
+                    }
                 }
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogError("StashSort pre-pass failed, sorting anyway: " + e);
-            }
-            finally
-            {
-                panel.ChangeProgress(false);
-            }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogError("StashSort pre-pass failed, sorting anyway: " + e);
+                }
+                finally
+                {
+                    // Unity null check: the panel may be destroyed (window closed) during the await.
+                    if (panel != null)
+                        panel.ChangeProgress(false);
+                }
 
-            // Panel destroyed (window closed) while the pre-pass ran: nothing left to sort from.
-            if (panel == null)
-                return;
-            try
-            {
+                // Destroyed panel: nothing left to sort from.
+                if (panel == null)
+                    return;
                 panel.Sort();
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError("Sort failed: " + e);
+                Plugin.Log.LogError("StashSort sort button handler failed: " + e);
             }
         }
     }
