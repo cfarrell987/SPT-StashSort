@@ -6,6 +6,9 @@
     <AssemblyName>StashSort</AssemblyName>
     <TargetFramework>net472</TargetFramework>
     <LangVersion>latest</LangVersion>
+    <!-- Assembly-CSharp is publicized; Mono needs this to skip access checks at runtime
+         (otherwise FieldAccessException/MethodAccessException on originally-private members). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Deterministic>true</Deterministic>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
