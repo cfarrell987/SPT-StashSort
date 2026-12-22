@@ -26,9 +26,35 @@ The "quest-needed items first" ordering from the design spec is not available ye
 
 **Pre-sort steps.** Before the layout is applied, StashSort can:
 
+- Fill containers you've tagged (see below).
 - Route loose items into matching cases in the same grid (meds into a medicine case, ammo into an ammo case, and so on). Each case type has its own toggle.
 - Nest empty backpacks inside larger empty ones.
 - Merge partial stacks.
+
+**Tagged containers.** Give a container a tag in game (right-click, Tag) and StashSort fills it before every sort:
+
+- **A map name** collects that map's keys and keycards. A Documents case tagged `Customs` gathers every Customs key. Tags are matched with case and extra spaces ignored:
+
+  | Map | Tags |
+  |---|---|
+  | Customs | `Customs` |
+  | Factory (day and night) | `Factory`, `Night Factory` |
+  | Woods | `Woods` |
+  | Shoreline | `Shoreline` |
+  | Interchange | `Interchange` |
+  | Reserve | `Reserve` |
+  | Lighthouse | `Lighthouse` |
+  | Streets of Tarkov | `Streets`, `Streets of Tarkov` |
+  | The Lab | `Labs`, `Lab`, `The Lab` |
+  | Ground Zero | `Ground Zero`, `GZ` |
+  | Terminal | `Terminal` |
+  | The Labyrinth | `Labyrinth`, `The Labyrinth` |
+
+  A key that opens doors on several maps (the Factory emergency exit key) belongs to each of them. A few test, unused or unclear keys (car keys, the Machinery key, the Weapon safe key and similar) have no map and are ignored by map tags.
+- **A tag starting with `?`** is a search, in the same syntax as the grid search: `?ledx`, `?cat:Keys factory`. The container collects every item whose own name or category matches. A case holding a match is not moved because of what is inside it.
+- **Any other tag** ("Sell", "Junk") is ignored, and the container behaves as if untagged.
+
+Matching items come from the loose grid and from inside the cases on that grid. Backpacks, rigs and untagged Documents cases are left alone unless "Tagged containers pull from" is set to `AllContainers`. An item already in a container whose tag matches it stays there. If two tagged containers match, the one nearest the top-left of the grid wins. Tagged containers win over every untagged case, never receive anything their tag doesn't match, and are never moved by the other pre-sort steps. A tagged Documents case takes part even though Documents cases are not routed into otherwise. Tagged containers inside other containers are not filled.
 
 **Grid search.** A search field on the stash dims items that do not match and highlights containers that hold a match. Matching is a case-insensitive substring of the item name. Prefix a term with `cat:` to filter by category, for example `cat:Meds`. Valid categories:
 
@@ -92,6 +118,8 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 
 | Option | Default | Description |
 |---|---|---|
+| Route into tagged containers | true | Before sorting, move items into containers you've tagged with a map name or a `?search`. Independent of the case toggles below. |
+| Tagged containers pull from | CasesOnly | Where tagged containers may take items from besides the loose grid. `CasesOnly` leaves backpacks, rigs and untagged Documents cases alone; `AllContainers` includes them. |
 | Route into cases | true | Before sorting, move loose items into matching cases. Master switch for the per-case toggles below. |
 | Route into Medicine case | true | Allow routing loose items into this case type. |
 | Route into Ammunition case | true | As above. |
@@ -152,5 +180,13 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 dotnet build Client -c Release -p:SPTPath=<SPT root>
 dotnet test Tests
 ```
+
+The key → map table (`Client/Core/KeyMaps.cs`) is generated. Before a release, refresh it from tarkov.dev's map data and SPT's item database:
+
+```
+python3 tools/gen-keymaps.py --spt <SPT root>
+```
+
+It prints any keys left without a map. Add the real ones to `tools/keymaps-overrides.json` and run it again.
 
 `SPTPath` can also come from the `SPTPATH` environment variable. The build writes `dist/BepInEx/plugins/StashSort/StashSort.dll` and packages `StashSort-<version>.zip` at the repo root. A Debug build also copies the plugin into `<SPT root>/BepInEx/plugins/StashSort/` and produces `StashSort-Debug-<version>.zip`.
