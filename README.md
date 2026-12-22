@@ -1,0 +1,121 @@
+# StashSort
+
+A BepInEx client mod for SPT 4.1.x. It makes the stash Sort button produce a layout you choose, can first tidy items into the cases built for them, adds a search filter to the stash grid, and replaces QuickMoveToContainer with a Ctrl-click that still equips gear first.
+
+Nothing sorts automatically. Everything happens when you click Sort (or Ctrl-click an item).
+
+## Requirements
+
+- SPT 4.1.x
+
+## Install
+
+Extract the zip over your SPT root folder so that `BepInEx/plugins/StashSort/StashSort.dll` ends up inside the SPT install. There is no server component.
+
+## Features
+
+**Custom sort.** The Sort button on the stash (or on an opened container) arranges items by a configurable order:
+
+1. Containers (cases) first, if "Containers on top" is on.
+2. Categories in your configured order.
+3. Within a category: found-in-raid items first (optional), then larger items, then name.
+
+Items fill the grid in the chosen fill pattern: TopDownLeftRight, BottomUpLeftRight, ColumnMajor or LargestFirstPacking.
+
+**Pre-sort steps.** Before the layout is applied, StashSort can:
+
+- Route loose items into matching cases in the same grid (meds into a medicine case, ammo into an ammo case, and so on). Each case type has its own toggle.
+- Nest empty backpacks and rigs inside larger empty ones.
+- Merge partial stacks.
+
+**Grid search.** A search field on the stash dims items that do not match and highlights containers that hold a match. Matching is a case-insensitive substring of the item name. Prefix a term with `cat:` to filter by category, for example `cat:Meds`. Valid categories:
+
+`Containers`, `Keys`, `Money`, `Info`, `Meds`, `Stims`, `Provisions`, `Ammo`, `AmmoBoxes`, `Magazines`, `Weapons`, `WeaponParts`, `Armor`, `Plates`, `Rigs`, `Backpacks`, `Headwear`, `Gear`, `Barter`, `Special`, `Other`
+
+**Quick move.** Ctrl-click sends an item into an open container window, but gear and weapons are equipped into an empty matching slot first.
+
+## Behaviour notes
+
+- Pinned and locked items never move, and locked containers never receive items. During the pre-sort steps, items that contain pinned or locked items are not moved either.
+- If the layout cannot fit every item (for example because pinned items fragment the space), StashSort shows a warning and falls back to the default sort. A partial layout is never applied.
+- Unknown item types from other mods are treated as `Other`.
+- Pre-sort moves are ordinary inventory moves and are not undone if a later step fails.
+
+## Configuration
+
+Open the BepInEx configuration manager (F12). Changes apply on the next Sort click.
+
+### 1. General
+
+| Option | Default | Description |
+|---|---|---|
+| Enabled | true | Use StashSort's layout when pressing Sort. When off, vanilla sort runs. |
+
+### 2. Sorting
+
+| Option | Default | Description |
+|---|---|---|
+| Containers on top | true | Place cases and other containers before everything else. |
+| Category order | all categories in the order listed under Grid search | Comma-separated category order. Unknown names are ignored (and logged); missing ones are appended in default order. |
+| Fill pattern | TopDownLeftRight | How sorted items fill the grid. |
+| Found-in-raid first | false | Within a category, list found-in-raid items first. |
+
+### 3. Pre-sort
+
+| Option | Default | Description |
+|---|---|---|
+| Route into cases | true | Before sorting, move loose items into matching cases. Master switch for the per-case toggles below. |
+| Route into Medicine case | true | Allow routing loose items into this case type. |
+| Route into Ammunition case | true | As above. |
+| Route into Grenade case | true | As above. |
+| Route into Magazine case | true | As above. |
+| Route into Injector case | true | As above. |
+| Route into Key tool | true | As above. |
+| Route into Keycard holder case | true | As above. |
+| Route into Documents case | true | As above. |
+| Route into Money case | true | As above. |
+| Route into Lucky Scav Junk box | true | As above. |
+| Route into Ballistic plate case | true | As above. |
+| Route into THICC Item case | false | As above. |
+| Route into THICC Weapon case | false | As above. |
+| Route into Item case | false | As above. |
+| Route into Weapons case | false | As above. |
+| Route into S I C C organizational pouch | false | As above. |
+| Nest empty bags | false | Put empty backpacks and rigs inside larger empty ones. |
+| Merge stacks | true | Merge partial stacks before sorting (skipped if UI Fixes already does this). |
+| Merge found-in-raid with non-FIR | false | Allow merging stacks that differ in found-in-raid status. |
+
+### 4. Search
+
+| Option | Default | Description |
+|---|---|---|
+| Enable grid search | true | Add a search filter field to the stash panel. |
+
+### 5. Quick Move
+
+| Option | Default | Description |
+|---|---|---|
+| Enable quick move | true | Ctrl-click moves into open containers (ignored if QuickMoveToContainer is installed). |
+| Use all open containers | true | Consider every open container window as a quick-move target. |
+
+### 9. Debug
+
+| Option | Default | Description |
+|---|---|---|
+| Log classification | false | Log name, template id and category for each item during a sort. |
+
+## Compatibility
+
+- **UI Fixes.** Supported. When UI Fixes is installed and its "Combine Stacks Before Sorting" is on, UI Fixes does the stack merging and StashSort skips it. Otherwise StashSort merges stacks itself (if "Merge stacks" is on).
+- **Pinning and locking.** StashSort respects pins and locks but does not set them. To pin or lock with one key, bind UI Fixes' "Pin Item Shortcut" and "Lock Item Shortcut" in its Item Keybinds section (F12).
+- **QuickMoveToContainer.** Remove it. While it is installed, StashSort's quick move turns itself off so the two do not stack.
+- **Priority window mode.** The game's setting is respected. StashSort does not override it.
+
+## Building from source
+
+```
+dotnet build Client -c Release -p:SPTPath=<SPT root>
+dotnet test Tests
+```
+
+`SPTPath` can also come from the `SPTPATH` environment variable. The build writes `dist/BepInEx/plugins/StashSort/StashSort.dll` and packages `StashSort-<version>.zip` at the repo root. A Debug build also copies the plugin into `<SPT root>/BepInEx/plugins/StashSort/` and produces `StashSort-Debug-<version>.zip`.

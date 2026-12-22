@@ -97,4 +97,32 @@
     <Copy SourceFiles="@(_StagedPlugin)" DestinationFolder="$(SPTPath)/$(ClientPluginDir)/%(RecursiveDir)" />
     <Message Text="Deployed StashSort to $(SPTPath)/$(ClientPluginDir)" Importance="high" />
   </Target>
+
+  <!--
+    Package the mod as a zip at the repo root that extracts directly over the SPT install root.
+    Stages an explicit manifest into a fresh directory first, so the archive holds exactly the
+    shipped files. Add new shipped assets to the manifest.
+  -->
+  <Target Name="PackageMod" AfterTargets="CopyToSPT"
+          Condition="'$(Configuration)' == 'Release' OR '$(Configuration)' == 'Debug'">
+    <PropertyGroup>
+      <_PackageStagingDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)package/</_PackageStagingDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PackageFile Include="$(ClientPluginDir)/StashSort.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(DistDir)/%(_PackageFile.Identity)')"
+           Text="Missing package file: $(DistDir)/%(_PackageFile.Identity)." />
+    <RemoveDir Directories="$(_PackageStagingDir)" />
+    <Copy SourceFiles="@(_PackageFile->'$(DistDir)/%(Identity)')"
+          DestinationFiles="@(_PackageFile->'$(_PackageStagingDir)%(Identity)')" />
+    <ZipDirectory SourceDirectory="$(_PackageStagingDir)"
+                  DestinationFile="$(MSBuildProjectDirectory)/../StashSort-$(ModVersion).zip"
+                  Overwrite="true"
+                  Condition="'$(Configuration)' == 'Release'" />
+    <ZipDirectory SourceDirectory="$(_PackageStagingDir)"
+                  DestinationFile="$(MSBuildProjectDirectory)/../StashSort-Debug-$(ModVersion).zip"
+                  Overwrite="true"
+                  Condition="'$(Configuration)' == 'Debug'" />
+  </Target>
 </Project>
