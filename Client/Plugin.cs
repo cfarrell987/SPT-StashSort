@@ -1,5 +1,6 @@
 using BepInEx;
 using BepInEx.Logging;
+using StashSort.Game;
 
 namespace StashSort
 {
@@ -21,7 +22,9 @@ namespace StashSort
         {
             Instance = this;
             Log = Logger;
-            Log.LogInfo($"StashSort {PluginInfo.Version} loaded");
+            Settings.Init(Config);
+            var compat = Compat.Read();
+            Log.LogInfo($"StashSort {PluginInfo.Version} loaded. UI Fixes: {compat.UiFixesPresent} (stack before sort: {compat.UiFixesStackBeforeSort}), QuickMoveToContainer: {compat.QuickMoveModPresent}");
         }
     }
 }
