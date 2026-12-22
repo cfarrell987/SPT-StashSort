@@ -26,6 +26,9 @@ namespace StashSort
             Settings.Init(Config);
             new SortLayoutPatch().Enable();
             new SortButtonPatch().Enable();
+            new SearchFieldPatch().Enable();
+            new SearchFieldClosePatch().Enable();
+            new SearchFieldInputPatch().Enable();
             var compat = Compat.Read();
             if (compat.ShouldWeQuickMove)
                 new QuickMovePatch().Enable();

@@ -1,0 +1,410 @@
+using System;
+using System.Reflection;
+using EFT.InputSystem;
+using EFT.InventoryLogic;
+using EFT.UI;
+using EFT.UI.DragAndDrop;
+using HarmonyLib;
+using SPT.Reflection.Patching;
+using StashSort.Core;
+using StashSort.Ui;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StashSort.Patches
+{
+    /// <summary>
+    /// Adds the grid filter field next to the stash Sort button (out of raid only). The field is
+    /// created once per <see cref="SimpleStashPanel"/> and shown/hidden on every Show.
+    /// </summary>
+    internal class SearchFieldPatch : ModulePatch
+    {
+        private const string Placeholder = "Filter stash…";
+        private const float FieldWidth = 180f;
+        private const float Gap = 6f;
+
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(SimpleStashPanel), nameof(SimpleStashPanel.Show));
+        }
+
+        [PatchPostfix]
+        public static void Postfix(SimpleStashPanel __instance, CompoundItem item, InventoryController inventoryController,
+            bool inRaid, ItemsPanel.EItemsTab tab)
+        {
+            try
+            {
+                var host = __instance.GetComponent<FilterFieldHost>();
+                var sortPanel = __instance._gridSortPanel;
+                bool wanted = !inRaid && Settings.SearchEnabled.Value && sortPanel != null
+                    && tab == ItemsPanel.EItemsTab.Gear && item != null && inventoryController != null
+                    && inventoryController.IsAllowedToSort(item);
+
+                if (!wanted)
+                {
+                    if (host != null && host.Field != null)
+                        host.Field.gameObject.SetActive(false); // OnDisable clears the filter
+                    return;
+                }
+
+                if (host == null || host.Field == null)
+                {
+                    var input = CreateField(__instance, sortPanel);
+                    if (input == null)
+                        return;
+                    if (host == null)
+                        host = __instance.gameObject.AddComponent<FilterFieldHost>();
+                    host.Field = input.gameObject.AddComponent<FilterField>();
+                    host.Field.Init(input, __instance.transform);
+                }
+                host.Field.gameObject.SetActive(true);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Could not add the stash filter field: {e}");
+            }
+        }
+
+        private static TMP_InputField CreateField(SimpleStashPanel panel, GridSortPanel sortPanel)
+        {
+            var sortRect = sortPanel.transform as RectTransform;
+            var parent = sortPanel.transform.parent;
+            if (sortRect == null || parent == null)
+                return null;
+
+            TMP_InputField field = null;
+            var template = FindTemplate();
+            if (template != null)
+            {
+                try
+                {
+                    field = CloneTemplate(template, parent);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning($"Could not clone the stash search field, using a plain one: {e.Message}");
+                    field = null;
+                }
+            }
+            if (field == null)
+                field = BuildMinimal(panel, parent);
+
+            field.gameObject.name = "StashSortFilter";
+            field.transform.SetSiblingIndex(sortRect.GetSiblingIndex() + 1);
+            field.lineType = TMP_InputField.LineType.SingleLine;
+            field.characterLimit = 64;
+            field.text = string.Empty;
+            var placeholder = field.placeholder as TMP_Text;
+            if (placeholder != null)
+                placeholder.text = Placeholder;
+
+            Layout(field, sortRect, parent);
+            return field;
+        }
+
+        private static TMP_InputField FindTemplate()
+        {
+            var context = ItemUiContext.Instance;
+            if (context == null)
+                return null;
+            var window = context._stashSearchWindow;
+            if (window == null)
+                return null;
+            var template = window._searchField;
+            return template != null ? template : null;
+        }
+
+        private static TMP_InputField CloneTemplate(TMP_InputField template, Transform parent)
+        {
+            var go = UnityEngine.Object.Instantiate(template.gameObject, parent, false);
+            go.SetActive(true);
+            // Drop game/mod behaviours (localizers, UI Fixes' key listener, ...) so only the
+            // Unity/TMP input field and its graphics remain.
+            foreach (var behaviour in go.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (behaviour != null && !IsUnityUiType(behaviour.GetType()))
+                    UnityEngine.Object.DestroyImmediate(behaviour);
+            }
+            var field = go.GetComponent<TMP_InputField>();
+            if (field == null)
+            {
+                UnityEngine.Object.Destroy(go);
+                return null;
+            }
+            // Fresh events: never inherit persistent listeners pointing at the search window.
+            field.onValueChanged = new TMP_InputField.OnChangeEvent();
+            field.onEndEdit = new TMP_InputField.SubmitEvent();
+            field.onSubmit = new TMP_InputField.SubmitEvent();
+            field.onSelect = new TMP_InputField.SelectionEvent();
+            field.onDeselect = new TMP_InputField.SelectionEvent();
+            return field;
+        }
+
+        private static bool IsUnityUiType(Type type)
+        {
+            var ns = type.Namespace ?? string.Empty;
+            return ns.StartsWith("UnityEngine", StringComparison.Ordinal) || ns.StartsWith("TMPro", StringComparison.Ordinal);
+        }
+
+        private static TMP_InputField BuildMinimal(SimpleStashPanel panel, Transform parent)
+        {
+            var go = new GameObject("StashSortFilter", typeof(RectTransform));
+            go.SetActive(false);
+            go.transform.SetParent(parent, false);
+
+            var background = go.AddComponent<Image>();
+            background.color = new Color(0f, 0f, 0f, 0.6f);
+
+            var area = new GameObject("Text Area", typeof(RectTransform));
+            area.transform.SetParent(go.transform, false);
+            area.AddComponent<RectMask2D>();
+            var areaRect = (RectTransform)area.transform;
+            Stretch(areaRect, 6f, 2f);
+
+            var font = FindFont(panel);
+            var text = MakeText(area.transform, "Text", font, new Color(0.9f, 0.9f, 0.9f, 1f), FontStyles.Normal);
+            var placeholder = MakeText(area.transform, "Placeholder", font, new Color(0.6f, 0.6f, 0.6f, 0.8f), FontStyles.Italic);
+
+            var field = go.AddComponent<TMP_InputField>();
+            field.targetGraphic = background;
+            field.textViewport = areaRect;
+            field.textComponent = text;
+            field.placeholder = placeholder;
+            if (font != null)
+                field.fontAsset = font;
+            field.pointSize = 14f;
+            go.SetActive(true);
+            return field;
+        }
+
+        private static TextMeshProUGUI MakeText(Transform parent, string name, TMP_FontAsset font, Color color, FontStyles style)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var text = go.AddComponent<TextMeshProUGUI>();
+            if (font != null)
+                text.font = font;
+            text.fontSize = 14f;
+            text.color = color;
+            text.fontStyle = style;
+            text.enableWordWrapping = false;
+            text.alignment = TextAlignmentOptions.MidlineLeft;
+            Stretch((RectTransform)go.transform, 0f, 0f);
+            return text;
+        }
+
+        private static TMP_FontAsset FindFont(SimpleStashPanel panel)
+        {
+            var existing = panel.GetComponentInChildren<TMP_Text>(true);
+            return existing != null ? existing.font : null;
+        }
+
+        private static void Stretch(RectTransform rect, float padX, float padY)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(padX, padY);
+            rect.offsetMax = new Vector2(-padX, -padY);
+        }
+
+        // Sibling right after the Sort panel. With a layout group the LayoutElement sizes it;
+        // otherwise it is placed manually just left of the Sort panel, vertically centred on it.
+        private static void Layout(TMP_InputField field, RectTransform sortRect, Transform parent)
+        {
+            var rect = (RectTransform)field.transform;
+            float height = sortRect.rect.height > 1f ? sortRect.rect.height : 24f;
+
+            var element = field.GetComponent<LayoutElement>();
+            if (element == null)
+                element = field.gameObject.AddComponent<LayoutElement>();
+            element.minWidth = FieldWidth;
+            element.preferredWidth = FieldWidth;
+            element.flexibleWidth = 0f;
+            element.preferredHeight = height;
+            element.ignoreLayout = false;
+
+            if (parent.GetComponent<LayoutGroup>() != null)
+                return;
+
+            var anchor = (sortRect.anchorMin + sortRect.anchorMax) * 0.5f;
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.pivot = new Vector2(1f, 0.5f);
+            rect.sizeDelta = new Vector2(FieldWidth, height);
+            var sortBounds = sortRect.rect;
+            var sortPos = sortRect.localPosition;
+            rect.localPosition = new Vector3(sortPos.x + sortBounds.xMin - Gap, sortPos.y + sortBounds.center.y, 0f);
+        }
+    }
+
+    /// <summary>Clears the filter when the stash panel closes so other screens aren't left dimmed.</summary>
+    internal class SearchFieldClosePatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(SimpleStashPanel), nameof(SimpleStashPanel.Close));
+        }
+
+        [PatchPrefix]
+        public static void Prefix(SimpleStashPanel __instance)
+        {
+            try
+            {
+                var host = __instance.GetComponent<FilterFieldHost>();
+                if (host != null && host.Field != null)
+                    host.Field.ClearText();
+                else
+                    GridFilter.Clear();
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Could not clear the stash filter on close: {e}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// While the filter field has focus, swallow game commands (the vanilla stash search window does the
+    /// same in its TranslateCommand) and let Esc clear the field instead of closing the screen.
+    /// </summary>
+    internal class SearchFieldInputPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(SimpleStashPanel), nameof(SimpleStashPanel.TranslateCommand));
+        }
+
+        [PatchPostfix]
+        public static void Postfix(SimpleStashPanel __instance, ECommand command, ref InputNode.ETranslateResult __result)
+        {
+            try
+            {
+                var host = __instance.GetComponent<FilterFieldHost>();
+                if (host == null || host.Field == null || !host.Field.IsTyping)
+                    return;
+                if (command.IsCommand(ECommand.Escape))
+                {
+                    host.Field.ClearText();
+                    __result = InputNode.ETranslateResult.Block;
+                    return;
+                }
+                __result = InputNode.ETranslateResult.BlockAll;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Stash filter input handling failed: {e}");
+            }
+        }
+    }
+
+    /// <summary>Marker on the stash panel pointing at its filter field.</summary>
+    internal class FilterFieldHost : MonoBehaviour
+    {
+        public FilterField Field;
+    }
+
+    /// <summary>Drives the filter from the input field; re-applies periodically while a query is active.</summary>
+    internal class FilterField : MonoBehaviour
+    {
+        private const float ReapplyInterval = 0.5f;
+
+        private TMP_InputField _input;
+        private Transform _root;
+        private SearchQuery _query;
+        private float _nextApply;
+        private bool _focusedLastFrame;
+
+        public bool IsTyping
+        {
+            get { return _input != null && (_input.isFocused || _focusedLastFrame); }
+        }
+
+        public void Init(TMP_InputField input, Transform root)
+        {
+            _input = input;
+            _root = root;
+            _input.onValueChanged.AddListener(OnTextChanged);
+        }
+
+        public void ClearText()
+        {
+            if (_input != null && !string.IsNullOrEmpty(_input.text))
+                _input.text = string.Empty; // fires OnTextChanged -> Clear
+            _query = null;
+            GridFilter.Clear();
+        }
+
+        private void OnTextChanged(string text)
+        {
+            try
+            {
+                var q = SearchQuery.Parse(text);
+                if (q.IsEmpty)
+                {
+                    _query = null;
+                    GridFilter.Clear();
+                    return;
+                }
+                _query = q;
+                GridFilter.SetRoot(_root);
+                GridFilter.Apply(q);
+                _nextApply = Time.unscaledTime + ReapplyInterval;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Stash filter failed: {e}");
+            }
+        }
+
+        // Interval re-apply picks up items added/moved/re-rendered (pooled views, Transparency
+        // binding resets) without hooking every grid event.
+        private void Update()
+        {
+            if (_query == null || Time.unscaledTime < _nextApply)
+                return;
+            _nextApply = Time.unscaledTime + ReapplyInterval;
+            if (_root == null)
+                return;
+            GridFilter.SetRoot(_root);
+            GridFilter.Apply(_query);
+        }
+
+        // LateUpdate runs after the EventSystem, so TMP's own Esc handling (which may restore the
+        // pre-edit text) has already happened.
+        private void LateUpdate()
+        {
+            try
+            {
+                if (_input == null)
+                    return;
+                if (Input.GetKeyDown(KeyCode.Escape) && IsTyping)
+                    ClearText();
+                _focusedLastFrame = _input.isFocused;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Stash filter Esc handling failed: {e}");
+            }
+        }
+
+        private void OnDisable()
+        {
+            try
+            {
+                _focusedLastFrame = false;
+                ClearText();
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Could not clear the stash filter: {e}");
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_input != null)
+                _input.onValueChanged.RemoveListener(OnTextChanged);
+        }
+    }
+}
