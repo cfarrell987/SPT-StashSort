@@ -80,6 +80,7 @@ namespace StashSort.Tests
             Assert.False(TagRule.Parse("Factory").Matches(Item(templateId: null)));
             Assert.False(TagRule.Parse("Factory").Matches(null));
         }
+
         [Theory]
         [InlineData("meds", Category.Meds)]
         [InlineData(" Medical ", Category.Meds)]
@@ -102,6 +103,19 @@ namespace StashSort.Tests
             Assert.True(r.IsActive);
             Assert.True(r.Matches(Item(c: expected)));
             Assert.False(r.Matches(Item(c: expected == Category.Barter ? Category.Meds : Category.Barter)));
+        }
+
+        [Fact]
+        public void Category_EveryEnumNameIsATag()
+        {
+            foreach (Category c in System.Enum.GetValues(typeof(Category)))
+            {
+                if (c == Category.Other || c == Category.Containers)
+                    continue;
+                var r = TagRule.Parse(c.ToString());
+                Assert.True(r.Kind == TagRuleKind.Category, c + " is not a category tag");
+                Assert.True(r.Matches(Item(c: c)), c + " tag does not match its category");
+            }
         }
 
         [Theory]
@@ -144,6 +158,7 @@ namespace StashSort.Tests
             Assert.Equal(TagRule.Parse("Keys").Rank, TagRule.Parse("?cat:Keys").Rank);
             Assert.True(TagRule.Parse("Keys").Rank < TagRule.None.Rank);
         }
+
         [Theory]
         [InlineData("Sell")]
         [InlineData(" dupes ")]

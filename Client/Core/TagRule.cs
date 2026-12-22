@@ -70,36 +70,19 @@ namespace StashSort.Core
     /// <summary>Plain category words a tag may be (whole tag, case ignored). Other and Containers are left out.</summary>
     public static class CategoryTags
     {
-        private static readonly Dictionary<string, Category> _forms =
+        // Synonyms only. Every Category name (spaces ignored, e.g. "Ammo Boxes") is a tag on its
+        // own, read from the enum so a new or renamed category is picked up without editing this.
+        private static readonly Dictionary<string, Category> _synonyms =
             new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase)
             {
-                { "meds", Category.Meds },
                 { "medical", Category.Meds },
-                { "stims", Category.Stims },
                 { "injectors", Category.Stims },
-                { "provisions", Category.Provisions },
                 { "food", Category.Provisions },
-                { "ammo", Category.Ammo },
-                { "ammo boxes", Category.AmmoBoxes },
-                { "magazines", Category.Magazines },
                 { "mags", Category.Magazines },
-                { "keys", Category.Keys },
-                { "money", Category.Money },
                 { "cash", Category.Money },
-                { "info", Category.Info },
                 { "intel", Category.Info },
-                { "barter", Category.Barter },
-                { "weapons", Category.Weapons },
                 { "guns", Category.Weapons },
-                { "weapon parts", Category.WeaponParts },
                 { "mods", Category.WeaponParts },
-                { "plates", Category.Plates },
-                { "armor", Category.Armor },
-                { "rigs", Category.Rigs },
-                { "backpacks", Category.Backpacks },
-                { "headwear", Category.Headwear },
-                { "gear", Category.Gear },
-                { "special", Category.Special },
             };
 
         private static readonly HashSet<string> _grenades =
@@ -122,12 +105,26 @@ namespace StashSort.Core
                 return true;
             }
             Category c;
-            if (_forms.TryGetValue(collapsed, out c))
+            if (_synonyms.TryGetValue(collapsed, out c) || TryEnumName(collapsed, out c))
             {
                 category = c;
                 return true;
             }
             return false;
+        }
+
+        private static bool TryEnumName(string text, out Category category)
+        {
+            category = default(Category);
+            var name = text.Replace(" ", "");
+            foreach (var ch in name)
+            {
+                if (!char.IsLetter(ch))
+                    return false; // Enum.TryParse would also accept "7"
+            }
+            if (!Enum.TryParse(name, true, out category))
+                return false;
+            return category != Category.Other && category != Category.Containers;
         }
     }
 
@@ -221,7 +218,7 @@ namespace StashSort.Core
                 case TagRuleKind.Map:
                     return KeyMaps.MapsOf(item.TemplateId).Contains(Map);
                 case TagRuleKind.Query:
-                    return _query.Matches(item.Name, item.ShortName, item.Category);
+                    return _query != null && _query.Matches(item.Name, item.ShortName, item.Category);
                 case TagRuleKind.Category:
                     if (_grenades)
                         return item.IsGrenade;

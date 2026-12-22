@@ -138,7 +138,8 @@ def main():
 
     profiles_dir = os.path.join(args.spt, "SPT_Runtime", "user", "profiles")
     db = os.path.join(args.spt, "SPT_Runtime", "SPT_Data", "database")
-    templates = json.load(open(os.path.join(db, "templates", "items.json"), encoding="utf-8"))
+    with open(os.path.join(db, "templates", "items.json"), encoding="utf-8") as f:
+        templates = json.load(f)
 
     profiles = {}
     for path in glob.glob(os.path.join(profiles_dir, "*.json")):

@@ -63,7 +63,7 @@ namespace StashSort
             FirFirst = Bind(Sorting, "Found-in-raid first", false, "Within a category, list found-in-raid items first.");
 
             RouteToTags = Bind(PreSort, "Route into tagged containers", true,
-                "Before sorting, move items into containers you've tagged with a map name (that map's keys) or a ?search (e.g. ?cat:Keys factory). Other tags are ignored.");
+                "Before sorting, move items into containers you've tagged with a map name (that map's keys), a category word (e.g. Meds, Ammo, Grenades) or a ?search (e.g. ?cat:Keys factory). A Sell tag collects duplicate keys. Other tags are ignored.");
             TagPullFromSetting = Bind(PreSort, "Tagged containers pull from", TagPullFrom.CasesOnly,
                 "Where tagged containers may take items from besides the loose grid. CasesOnly leaves backpacks, rigs and untagged Documents cases alone.");
             RouteToCases = Bind(PreSort, "Route into cases", true, "Before sorting, move loose items into matching cases.");

@@ -180,7 +180,8 @@ namespace StashSort.Game
         // ---- tags ---------------------------------------------------------------------------
 
         /// <summary>
-        /// Moves items into top-level containers whose tag is a map name or a ?query: loose items,
+        /// Moves items into top-level containers whose tag is a map name, a category word or a ?query
+        /// (a Sell tag only receives duplicate keys): loose items,
         /// and items inside other top-level containers the "pull from" setting allows. An item stays
         /// in a container whose tag already matches it; tagged containers themselves never move.
         /// Items a tagged container's tag doesn't match (it was retagged) go to a matching tagged

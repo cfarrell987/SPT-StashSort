@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using EFT.InventoryLogic;
 using EFT;
 using EFT.UI;
@@ -47,15 +48,24 @@ namespace StashSort.Game
             if (CaseTypes.TypeOf(item.TemplateId.ToString()) != null)
                 return Category.Containers;
 
-            var template = item.Template;
-            for (int i = 0; template != null && i < MaxChainSteps; i++)
+            foreach (var id in TemplateChain(item))
             {
-                var c = FromTemplateId(template._id.ToString());
+                var c = FromTemplateId(id);
                 if (c.HasValue)
                     return c.Value;
-                template = template.Parent;
             }
             return Category.Other;
+        }
+
+        /// <summary>Template ids from the item's own template up to the root (bounded walk).</summary>
+        private static IEnumerable<string> TemplateChain(Item item)
+        {
+            var template = item?.Template;
+            for (int i = 0; template != null && i < MaxChainSteps; i++)
+            {
+                yield return template._id.ToString();
+                template = template.Parent;
+            }
         }
 
         // Order matters only where one id is an ancestor of another and both are listed
@@ -98,12 +108,10 @@ namespace StashSort.Game
         /// <summary>Whether the item is a throwable (grenade): its template descends from ThrowWeap.</summary>
         public static bool IsThrowable(Item item)
         {
-            var template = item?.Template;
-            for (int i = 0; template != null && i < MaxChainSteps; i++)
+            foreach (var id in TemplateChain(item))
             {
-                if (template._id.ToString() == ThrowWeap)
+                if (id == ThrowWeap)
                     return true;
-                template = template.Parent;
             }
             return false;
         }
