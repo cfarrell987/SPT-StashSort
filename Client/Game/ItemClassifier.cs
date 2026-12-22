@@ -95,6 +95,19 @@ namespace StashSort.Game
             }
         }
 
+        /// <summary>Whether the item is a throwable (grenade): its template descends from ThrowWeap.</summary>
+        public static bool IsThrowable(Item item)
+        {
+            var template = item?.Template;
+            for (int i = 0; template != null && i < MaxChainSteps; i++)
+            {
+                if (template._id.ToString() == ThrowWeap)
+                    return true;
+                template = template.Parent;
+            }
+            return false;
+        }
+
         public static SortItem ToSortItem(Item item, bool fixedItem)
         {
             var category = Classify(item);

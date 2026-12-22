@@ -301,6 +301,7 @@ namespace StashSort.Game
                 Name = item.Name.Localized(),
                 ShortName = item.ShortName.Localized(),
                 Category = ItemClassifier.Classify(item),
+                IsGrenade = ItemClassifier.IsThrowable(item),
             };
         }
 
