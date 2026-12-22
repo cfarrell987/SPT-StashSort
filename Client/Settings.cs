@@ -26,6 +26,8 @@ namespace StashSort
         public static ConfigEntry<string> CategoryOrderSetting;
         public static ConfigEntry<FillPattern> FillPatternSetting;
         public static ConfigEntry<bool> FirFirst;
+        public static ConfigEntry<bool> RouteToTags;
+        public static ConfigEntry<TagPullFrom> TagPullFromSetting;
         public static ConfigEntry<bool> RouteToCases;
         public static ConfigEntry<bool> NestBags;
         public static ConfigEntry<bool> MergeStacks;
@@ -60,6 +62,10 @@ namespace StashSort
             FillPatternSetting = Bind(Sorting, "Fill pattern", FillPattern.TopDownLeftRight, "How sorted items fill the grid.");
             FirFirst = Bind(Sorting, "Found-in-raid first", false, "Within a category, list found-in-raid items first.");
 
+            RouteToTags = Bind(PreSort, "Route into tagged containers", true,
+                "Before sorting, move items into containers you've tagged with a map name (that map's keys) or a ?search (e.g. ?cat:Keys factory). Other tags are ignored.");
+            TagPullFromSetting = Bind(PreSort, "Tagged containers pull from", TagPullFrom.CasesOnly,
+                "Where tagged containers may take items from besides the loose grid. CasesOnly leaves backpacks, rigs and untagged Documents cases alone.");
             RouteToCases = Bind(PreSort, "Route into cases", true, "Before sorting, move loose items into matching cases.");
             foreach (var c in CaseTypes.All)
                 _caseToggles[c.Name] = Bind(PreSort, "Route into " + c.Name, c.DefaultOn, "Allow routing loose items into: " + c.Name);

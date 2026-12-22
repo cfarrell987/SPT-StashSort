@@ -3,14 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Diz.LanguageExtensions;
+using EFT;
 using EFT.InventoryLogic;
 using StashSort.Core;
 
 namespace StashSort.Game
 {
     /// <summary>
-    /// Runs before the layout when Sort is pressed: nests empty bags, routes loose items into
-    /// matching cases, then merges partial stacks. Works only on top-level items of the sorted
+    /// Runs before the layout when Sort is pressed: nests empty bags, fills tagged containers,
+    /// routes loose items into matching cases, then merges partial stacks. Works only on top-level items of the sorted
     /// container's grids. Pinned/locked items never move; locked containers never receive.
     /// Every operation is built as the game's UI does (<c>simulate: true</c>) and executed by
     /// <see cref="ItemController.TryRunNetworkTransaction"/>, which applies it and syncs the server.
@@ -21,6 +22,7 @@ namespace StashSort.Game
         private sealed class Counts
         {
             public int Nested;
+            public int Tagged;
             public int Routed;
             public int Merged;
         }
@@ -29,9 +31,13 @@ namespace StashSort.Game
         {
             var counts = new Counts();
             Error error = null;
+            Tags.ResetWarning();
 
             if (Settings.NestBags.Value)
                 error = await NestBags(container, controller, counts);
+
+            if (error == null && Settings.RouteToTags.Value)
+                error = await RouteToTags(container, controller, counts);
 
             if (error == null && Settings.RouteToCases.Value)
                 error = await RouteToCases(container, controller, counts);
@@ -45,7 +51,7 @@ namespace StashSort.Game
                 error = await MergeStacks(container, controller, counts);
 
             Plugin.Log.LogInfo(
-                $"StashSort pre-pass: nested {counts.Nested} bags, routed {counts.Routed} items, merged {counts.Merged} stacks"
+                $"StashSort pre-pass: nested {counts.Nested} bags, tagged {counts.Tagged} items, routed {counts.Routed} items, merged {counts.Merged} stacks"
                 + (mergeNote != null ? " (" + mergeNote + ")" : "")
                 + (error != null ? "; stopped: " + error : ""));
             return error;
@@ -62,6 +68,8 @@ namespace StashSort.Game
                 var bag = item as CompoundItem;
                 if (bag == null || ItemClassifier.Classify(item) != Category.Backpacks)
                     continue;
+                if (Tags.RuleOf(bag).IsActive)
+                    continue; // a tagged bag stays on the grid so it can collect its items
                 var sortItem = ItemClassifier.ToSortItem(item, !CanMove(item));
                 byId[sortItem.Id] = bag;
                 bags.Add(new BagInfo
@@ -113,9 +121,10 @@ namespace StashSort.Game
             foreach (var item in items)
             {
                 string caseType = CaseTypes.TypeOf(item.TemplateId.ToString());
+                bool tagged = Tags.RuleOf(item).IsActive;
                 if (caseType == null)
                 {
-                    if (CanMove(item))
+                    if (CanMove(item) && !tagged)
                     {
                         var sortItem = ItemClassifier.ToSortItem(item, false);
                         itemsById[sortItem.Id] = item;
@@ -127,6 +136,8 @@ namespace StashSort.Game
                 var caseItem = item as CompoundItem;
                 if (caseItem == null || caseItem.PinLockState == EItemPinLockState.Locked)
                     continue;
+                if (tagged)
+                    continue; // a tagged case only takes what its tag matches (RouteToTags)
                 string id = item.Id.ToString();
                 caseById[id] = caseItem;
                 targets.Add(new CaseTarget
@@ -162,6 +173,112 @@ namespace StashSort.Game
                 counts.Routed++;
             }
             return null;
+        }
+
+        // ---- tags ---------------------------------------------------------------------------
+
+        /// <summary>
+        /// Moves items into top-level containers whose tag is a map name or a ?query: loose items,
+        /// and items inside other top-level containers the "pull from" setting allows. An item stays
+        /// in a container whose tag already matches it; tagged containers themselves never move.
+        /// </summary>
+        private static async Task<Error> RouteToTags(CompoundItem container, InventoryController controller, Counts counts)
+        {
+            var topLevel = TopLevel(container);
+            var targets = new List<TagTarget>();
+            var targetById = new Dictionary<string, CompoundItem>();
+            var rules = new Dictionary<Item, TagRule>();
+            foreach (var item in topLevel)
+            {
+                var rule = Tags.RuleOf(item);
+                rules[item] = rule;
+                var compound = item as CompoundItem;
+                if (!rule.IsActive || compound == null || compound.PinLockState == EItemPinLockState.Locked)
+                    continue;
+                string id = item.Id.ToString();
+                targetById[id] = compound;
+                targets.Add(new TagTarget { Id = id, Rule = rule, OrderInGrid = ReadingOrder(container, item) });
+            }
+            if (targets.Count == 0)
+                return null;
+
+            var sources = new List<(Item Item, TagSource Source)>();
+            foreach (var item in topLevel)
+            {
+                if (CanMove(item))
+                    sources.Add((item, new TagSource { Item = ToTagItem(item), OwnRule = rules[item] }));
+            }
+            var pullFrom = Settings.TagPullFromSetting.Value;
+            foreach (var item in topLevel)
+            {
+                var source = item as CompoundItem;
+                // Pinned containers may be emptied: pinning fixes position, not contents (spec, our call).
+                if (source == null || source.PinLockState == EItemPinLockState.Locked)
+                    continue;
+                var containerRule = rules[item];
+                if (!TagRoutingPlanner.MayPullFrom(ItemClassifier.Classify(source), source.TemplateId.ToString(), containerRule, pullFrom))
+                    continue;
+                string containerId = source.Id.ToString();
+                foreach (var child in source.Grids.SelectMany(g => g.Items).ToList())
+                {
+                    if (!CanMove(child))
+                        continue;
+                    sources.Add((child, new TagSource
+                    {
+                        Item = ToTagItem(child),
+                        OwnRule = Tags.RuleOf(child),
+                        ContainerId = containerId,
+                        ContainerRule = containerRule,
+                    }));
+                }
+            }
+
+            foreach (var (item, source) in sources)
+            {
+                foreach (var candidate in TagRoutingPlanner.CandidatesFor(source, targets))
+                {
+                    var target = targetById[candidate.Id];
+                    if (!CanReceive(item, target))
+                        continue;
+                    var address = FindAddress(item, target, controller);
+                    if (address == null)
+                        continue; // full or filtered: try the next tagged container
+                    var error = await Execute(ItemManipulator.Move(item, address, controller, simulate: true), controller);
+                    if (error != null)
+                        return error;
+                    counts.Tagged++;
+                    break;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Top-left first: grid index, then row, then column. Unknown positions sort last.</summary>
+        private static int ReadingOrder(CompoundItem container, Item item)
+        {
+            for (int g = 0; g < container.Grids.Length; g++)
+            {
+                var grid = container.Grids[g];
+                if (!grid.Items.Contains(item))
+                    continue;
+                var loc = grid.GetItemLocation(item);
+                if (loc == null)
+                    break;
+                return g * 1000000 + loc.y * 1000 + loc.x;
+            }
+            return int.MaxValue;
+        }
+
+        private static TagItem ToTagItem(Item item)
+        {
+            return new TagItem
+            {
+                Id = item.Id.ToString(),
+                TemplateId = item.TemplateId.ToString(),
+                Name = item.Name.Localized(),
+                ShortName = item.ShortName.Localized(),
+                Category = ItemClassifier.Classify(item),
+            };
         }
 
         /// <summary>
