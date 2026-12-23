@@ -28,6 +28,8 @@ The "quest-needed items first" ordering from the design spec is not available ye
 
 - Fill containers you've tagged (see below).
 - Route loose items into matching cases in the same grid (meds into a medicine case, ammo into an ammo case, and so on). Each case type has its own toggle.
+  - The narrowest case wins (the Dogtag case before the Lucky Scav Junk box; the Key case is preferred for keys). Money goes to the Money case, then wallets; wallets only take money.
+  - Stackable items (money, GP coins, ammo...) first top up partial stacks of the same kind already in those cases, in that order, and only take a free cell for what is left.
 - Nest empty backpacks inside larger empty ones.
 - Merge partial stacks.
 
@@ -168,8 +170,8 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 | Route into Item case | false | As above. |
 | Route into Weapons case | false | As above. |
 | Route into S I C C organizational pouch | false | As above. |
-| Route into Simple wallet | false | As above. |
-| Route into WZ Wallet | false | As above. |
+| Route into Simple wallet | true | As above; money only (keycards go to the Keycard holder case). |
+| Route into WZ Wallet | true | As above; money only. |
 | Route into Streamer item case | false | As above. |
 | Nest empty bags | false | Put empty backpacks inside larger empty ones. |
 | Merge stacks | true | Merge partial stacks before sorting (skipped if UI Fixes already does this). |

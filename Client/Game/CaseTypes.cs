@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using StashSort.Core;
 
 namespace StashSort.Game
 {
@@ -35,8 +36,8 @@ namespace StashSort.Game
                 // Vanilla "Weapon case" (en.json); the brief's "Weapons case".
                 ("Weapons case", "59fb023c86f7746d0d4b423c", false),
                 ("S I C C organizational pouch", "5d235bb686f77443f4331278", false),
-                ("Simple wallet", "5783c43d2459774bbe137486", false),
-                ("WZ Wallet", "60b0f6c058e0b0481a09ad11", false),
+                ("Simple wallet", "5783c43d2459774bbe137486", true),
+                ("WZ Wallet", "60b0f6c058e0b0481a09ad11", true),
                 ("Streamer item case", "66bc98a01a47be227a5e956e", false),
             };
 
@@ -44,6 +45,20 @@ namespace StashSort.Game
 
         /// <summary>Cases tried before any other that accepts the item (the big Key case before the Key tool).</summary>
         public static readonly ISet<string> Preferred = new HashSet<string> { "Key case" };
+
+        // Wallets also accept keycards; only money is routed into them (keycards go to the holder case).
+        private static readonly Dictionary<string, Category> _onlyCategory = new Dictionary<string, Category>
+        {
+            { "Simple wallet", Category.Money },
+            { "WZ Wallet", Category.Money },
+        };
+
+        /// <summary>The one category a case type may be routed, or null for anything its filters take.</summary>
+        public static Category? OnlyCategory(string caseType)
+        {
+            Category c;
+            return caseType != null && _onlyCategory.TryGetValue(caseType, out c) ? c : (Category?)null;
+        }
 
         private static readonly Dictionary<string, string> _byId =
             All.ToDictionary(c => c.TemplateId, c => c.Name);

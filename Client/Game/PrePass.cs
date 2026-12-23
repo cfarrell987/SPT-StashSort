@@ -154,27 +154,95 @@ namespace StashSort.Game
             if (targets.Count == 0 || sources.Count == 0)
                 return null;
 
-            Func<SortItem, CaseTarget, bool> accepts = (s, t) =>
-                CanReceive(itemsById[s.Id], caseById[t.Id])
-                && FindAddress(itemsById[s.Id], caseById[t.Id], controller) != null;
+            // The case takes this kind of item (filters, lock, ancestry, category limit), room or not.
+            Func<SortItem, CaseTarget, bool> takesKind = (s, t) =>
+            {
+                var item = itemsById[s.Id];
+                var target = caseById[t.Id];
+                var only = CaseTypes.OnlyCategory(t.CaseType);
+                return (!only.HasValue || only.Value == s.Category)
+                    && CanReceive(item, target)
+                    && target.Grids.Any(g => g.CanAccept(item));
+            };
 
             foreach (var source in sources)
             {
-                var candidates = RoutingPlanner.CandidatesFor(source, targets, enabled, accepts);
+                var candidates = RoutingPlanner.CandidatesFor(source, targets, enabled, takesKind);
                 if (candidates.Count == 0)
                     continue;
-
                 var item = itemsById[source.Id];
-                var target = caseById[candidates[0].Id];
-                var address = FindAddress(item, target, controller);
-                if (address == null)
-                    continue;
-                var error = await Execute(ItemManipulator.Move(item, address, controller, simulate: true), controller);
-                if (error != null)
-                    return error;
-                counts.Routed++;
+
+                // Stackables top up partial stacks already in the cases first, in routing order.
+                if (item.StackMaxSize > 1)
+                {
+                    var stackSource = ToStackInfo(item);
+                    var stacksById = new Dictionary<string, Item>();
+                    var perTarget = new List<IReadOnlyList<StackInfo>>();
+                    foreach (var c in candidates)
+                    {
+                        var list = new List<StackInfo>();
+                        foreach (var inner in TopLevel(caseById[c.Id]))
+                        {
+                            if (inner.StackMaxSize <= 1)
+                                continue;
+                            var info = ToStackInfo(inner);
+                            stacksById[info.Id] = inner;
+                            list.Add(info);
+                        }
+                        perTarget.Add(list);
+                    }
+
+                    var plan = StackFirstPlanner.Plan(stackSource, perTarget, Settings.MergeFirWithNonFir.Value);
+                    foreach (var (toId, _) in plan.Merges)
+                    {
+                        var to = stacksById[toId];
+                        if (item.StackObjectsCount <= 0 || to.StackObjectsCount >= to.StackMaxSize)
+                            continue;
+                        // Merges the whole stack when it fits, else moves as much as fits.
+                        var mergeError = await Execute(ItemManipulator.TransferOrMerge(item, to, controller, simulate: true), controller);
+                        if (mergeError != null)
+                            return mergeError;
+                        counts.Merged++;
+                    }
+                    if (plan.Remaining <= 0)
+                    {
+                        counts.Routed++;
+                        continue;
+                    }
+                }
+
+                foreach (var c in candidates)
+                {
+                    var address = FindAddress(item, caseById[c.Id], controller);
+                    if (address == null)
+                        continue;
+                    var error = await Execute(ItemManipulator.Move(item, address, controller, simulate: true), controller);
+                    if (error != null)
+                        return error;
+                    counts.Routed++;
+                    break;
+                }
             }
             return null;
+        }
+
+        private static StackInfo ToStackInfo(Item item)
+        {
+            return new StackInfo
+            {
+                Id = item.Id.ToString(),
+                TemplateId = StackKey(item),
+                Count = item.StackObjectsCount,
+                Max = item.StackMaxSize,
+                Fir = item.SpawnedInSession,
+                Fixed = !GridAdapter.IsMovable(item),
+            };
+        }
+
+        // Used and unused ammo never stack together (TransferMaxStackCount rejects it).
+        private static string StackKey(Item item)
+        {
+            return item.TemplateId.ToString() + (item is Ammo ammo && ammo.IsUsed ? ":used" : "");
         }
 
         // ---- tags ---------------------------------------------------------------------------
@@ -424,19 +492,9 @@ namespace StashSort.Game
             {
                 if (item.StackMaxSize <= 1)
                     continue;
-                string id = item.Id.ToString();
-                byId[id] = item;
-                // Used and unused ammo never stack together (TransferMaxStackCount rejects it).
-                string key = item.TemplateId.ToString() + (item is Ammo ammo && ammo.IsUsed ? ":used" : "");
-                stacks.Add(new StackInfo
-                {
-                    Id = id,
-                    TemplateId = key,
-                    Count = item.StackObjectsCount,
-                    Max = item.StackMaxSize,
-                    Fir = item.SpawnedInSession,
-                    Fixed = !GridAdapter.IsMovable(item),
-                });
+                var info = ToStackInfo(item);
+                byId[info.Id] = item;
+                stacks.Add(info);
             }
 
             var plan = StackMergePlanner.Plan(stacks, Settings.MergeFirWithNonFir.Value);
