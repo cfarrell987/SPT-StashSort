@@ -21,7 +21,7 @@
 
   <!-- Single source of truth for the mod version (see GeneratePluginInfo). -->
   <PropertyGroup>
-    <ModVersion>0.1.0</ModVersion>
+    <ModVersion>0.2.0</ModVersion>
     <ClientPluginDir>BepInEx/plugins/StashSort</ClientPluginDir>
     <DistDir>$(MSBuildProjectDirectory)/../dist</DistDir>
     <OutputPath>$(DistDir)/$(ClientPluginDir)/</OutputPath>

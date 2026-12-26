@@ -22,7 +22,7 @@ Extract the zip over your SPT root folder so that `BepInEx/plugins/StashSort/Sta
 
 Items fill the grid in the chosen fill pattern: TopDownLeftRight, BottomUpLeftRight, ColumnMajor or LargestFirstPacking. LargestFirstPacking sorts by size first and uses categories only as a tie-break, trading grouping for density.
 
-The "quest-needed items first" ordering from the design spec is not available yet in v0.1.
+The "quest-needed items first" ordering from the design spec is not available yet.
 
 **Pre-sort steps.** Before the layout is applied, StashSort can:
 
