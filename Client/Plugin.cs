@@ -11,7 +11,7 @@ namespace StashSort
     [BepInDependency(QuickMoveGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "com.stashsort";
+        public const string Guid = "com.crow.stashsort";
         public const string Name = "StashSort";
         public const string UiFixesGuid = "com.tyfon.uifixes";
         public const string QuickMoveGuid = "xyz.drakia.quickmovetocontainer";
