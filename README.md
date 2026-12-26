@@ -222,3 +222,7 @@ python3 tools/gen-keymaps.py --spt <SPT root>
 It prints any keys left without a map. Add the real ones to `tools/keymaps-overrides.json` and run it again.
 
 `SPTPath` can also come from the `SPTPATH` environment variable. The build writes `dist/BepInEx/plugins/StashSort/StashSort.dll` and packages `StashSort-<version>.zip` at the repo root. A Debug build also copies the plugin into `<SPT root>/BepInEx/plugins/StashSort/` and produces `StashSort-Debug-<version>.zip`.
+
+## License
+
+Public domain, under [The Unlicense](LICENSE). Use, change and share it however you like.
