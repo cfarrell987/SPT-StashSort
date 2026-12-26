@@ -124,6 +124,13 @@ namespace StashSort.Game
             {
                 string caseType = CaseTypes.TypeOf(item.TemplateId.ToString());
                 bool tagged = Tags.RuleOf(item).IsActive;
+                int? specificity = null; // measured below for listed cases
+                int otherSpecificity;
+                if (caseType == null && IsOtherContainer(item, out otherSpecificity))
+                {
+                    caseType = OtherContainers.CaseType;
+                    specificity = otherSpecificity;
+                }
                 if (caseType == null)
                 {
                     if (CanMove(item) && !tagged)
@@ -146,7 +153,7 @@ namespace StashSort.Game
                 {
                     Id = id,
                     CaseType = caseType,
-                    Specificity = Specificity(caseItem),
+                    Specificity = specificity ?? Specificity(caseItem),
                     OrderInGrid = order++,
                     Preferred = CaseTypes.Preferred.Contains(caseType),
                 });
@@ -224,6 +231,22 @@ namespace StashSort.Game
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// A container not on the fixed case list that "Route into other containers" may fill
+        /// (see <see cref="OtherContainers.Qualifies"/>). Fails closed when its filters can't be measured.
+        /// </summary>
+        private static bool IsOtherContainer(Item item, out int specificity)
+        {
+            specificity = int.MaxValue;
+            var compound = item as CompoundItem;
+            if (compound == null || !ItemClassifier.HasContainerBase(item))
+                return false;
+            bool excluded = CaseTypes.Excluded.Contains(item.TemplateId.ToString());
+            bool measured;
+            specificity = Specificity(compound, out measured);
+            return measured && OtherContainers.Qualifies(true, item.QuestItem, excluded, specificity);
         }
 
         private static StackInfo ToStackInfo(Item item)
@@ -433,6 +456,15 @@ namespace StashSort.Game
         /// </summary>
         private static int Specificity(CompoundItem caseItem)
         {
+            bool _;
+            return Specificity(caseItem, out _);
+        }
+
+        /// <param name="measured">False when the item templates were unavailable and the result is
+        /// only the filter entry count (too small to tell a catch-all case apart).</param>
+        private static int Specificity(CompoundItem caseItem, out bool measured)
+        {
+            measured = false;
             var ids = new List<string>();
             foreach (var grid in caseItem.Grids)
             {
@@ -451,6 +483,7 @@ namespace StashSort.Game
             try
             {
                 var templates = Templates();
+                measured = templates != null;
                 return CaseSpecificity.Breadth(ids, id =>
                 {
                     ItemTemplate t;
@@ -462,6 +495,7 @@ namespace StashSort.Game
             catch (Exception e)
             {
                 Plugin.Log.LogWarning($"Could not measure case filters, using entry count: {e.Message}");
+                measured = false;
                 return ids.Count;
             }
         }

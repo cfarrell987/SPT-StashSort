@@ -29,6 +29,7 @@ namespace StashSort.Game
                 ("Pistol case", "567143bf4bdc2d1a0f8b4567", true),
                 ("Key case", "67d3ed3271c17ff82e0a5b0b", true),
                 ("Gingy keychain", "62a09d3bcf4a99369e262447", true),
+                ("Toolbox (Discord Version)", "688b2dba67bf6fa26c07e918", true),
                 // English names in en.json are spelled "T H I C C ...".
                 ("THICC Item case", "5c0a840b86f7742ffa4f2482", false),
                 ("THICC Weapon case", "5b6d9ce188a4501afc1b2b25", false),
@@ -42,6 +43,8 @@ namespace StashSort.Game
             };
 
         // Documents case is left out on purpose: players keep raid keys in it by hand.
+        /// <summary>Containers never routed into, not even by "Route into other containers".</summary>
+        public static readonly ISet<string> Excluded = new HashSet<string> { "590c60fc86f77412b13fddcf" }; // Documents case
 
         /// <summary>Cases tried before any other that accepts the item (the big Key case before the Key tool).</summary>
         public static readonly ISet<string> Preferred = new HashSet<string> { "Key case" };

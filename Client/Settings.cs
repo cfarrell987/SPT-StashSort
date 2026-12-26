@@ -69,6 +69,9 @@ namespace StashSort
             RouteToCases = Bind(PreSort, "Route into cases", true, "Before sorting, move loose items into matching cases.");
             foreach (var c in CaseTypes.All)
                 _caseToggles[c.Name] = Bind(PreSort, "Route into " + c.Name, c.DefaultOn, "Allow routing loose items into: " + c.Name);
+            _caseToggles[OtherContainers.CaseType] = Bind(PreSort, "Route into other containers", true,
+                "Also route into containers not listed above (e.g. added by other mods), by what they accept. "
+                + "Skips quest items, the Documents case and catch-all cases that take nearly anything.");
             NestBags = Bind(PreSort, "Nest empty bags", false, "Put empty backpacks inside larger empty ones.");
             MergeStacks = Bind(PreSort, "Merge stacks", true, "Merge partial stacks before sorting (skipped if UI Fixes already does this).");
             MergeFirWithNonFir = Bind(PreSort, "Merge found-in-raid with non-FIR", false, "Allow merging stacks that differ in found-in-raid status.");

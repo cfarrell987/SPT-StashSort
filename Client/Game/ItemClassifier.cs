@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using EFT.InventoryLogic;
 using EFT;
@@ -39,6 +40,8 @@ namespace StashSort.Game
         private const string Knife = "5447e1d04bdc2dff2f8b4567";
         private const string ThrowWeap = "543be6564bdc2df4348b4568";
         private const string Map = "567849dd4bdc2d150f8b456e";
+        private const string Flyer = "6759673c76e93d8eb20b2080";
+        private const string RandomLootContainer = "62f109593b54472778797866";
 
         public static Category Classify(Item item)
         {
@@ -80,7 +83,9 @@ namespace StashSort.Game
                 case Key: return Category.Keys;
                 case Money: return Category.Money;
                 case Info:
-                case Map: return Category.Info;
+                case Map:
+                case Flyer: return Category.Info; // posters; the Documents case treats them as info
+                case RandomLootContainer: return Category.Crates; // sealed weapon cases, gifts
                 case Stimulator: return Category.Stims;
                 case Meds: return Category.Meds;
                 case Food:
@@ -103,6 +108,17 @@ namespace StashSort.Game
                 case SpecItem: return Category.Special;
                 default: return null;
             }
+        }
+
+        /// <summary>Whether the item's template descends from SimpleContainer or LockableContainer (stash cases).</summary>
+        public static bool HasContainerBase(Item item)
+        {
+            foreach (var id in TemplateChain(item).Skip(1))
+            {
+                if (id == SimpleContainer || id == LockableContainer)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>Whether the item is a throwable (grenade): its template descends from ThrowWeap.</summary>

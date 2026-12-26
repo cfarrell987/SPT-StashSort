@@ -7,7 +7,7 @@ namespace StashSort.Core
     public enum Category
     {
         Containers, Keys, Money, Info, Meds, Stims, Provisions, Ammo, AmmoBoxes, Magazines,
-        Weapons, WeaponParts, Armor, Plates, Rigs, Backpacks, Headwear, Gear, Barter, Special, Other
+        Weapons, WeaponParts, Armor, Plates, Rigs, Backpacks, Headwear, Gear, Crates, Barter, Special, Other
     }
 
     public static class CategoryOrder

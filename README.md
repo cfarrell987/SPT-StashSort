@@ -27,7 +27,7 @@ The "quest-needed items first" ordering from the design spec is not available ye
 **Pre-sort steps.** Before the layout is applied, StashSort can:
 
 - Fill containers you've tagged (see below).
-- Route loose items into matching cases in the same grid (meds into a medicine case, ammo into an ammo case, and so on). Each case type has its own toggle.
+- Route loose items into matching cases in the same grid (meds into a medicine case, ammo into an ammo case, and so on). Each case type has its own toggle; containers not on the list (for example from other mods) are covered by "Route into other containers".
   - The narrowest case wins (the Dogtag case before the Lucky Scav Junk box; the Key case is preferred for keys). Money goes to the Money case, then wallets; wallets only take money.
   - Stackable items (money, GP coins, ammo...) first top up partial stacks of the same kind already in those cases, in that order, and only take a free cell for what is left.
 - Nest empty backpacks inside larger empty ones.
@@ -67,11 +67,11 @@ The "quest-needed items first" ordering from the design spec is not available ye
   | `Grenades`, `Throwables` | Grenades |
   | `Keys` | All keys and keycards |
   | `Money`, `Cash` | Money |
-  | `Info`, `Intel` | Info items |
+  | `Info`, `Intel` | Info items and posters |
   | `Barter` | Barter items |
   | `Weapons`, `Guns` | Weapons |
   | `Weapon parts`, `Mods` | Weapon parts |
-  | `Plates`, `Armor`, `Rigs`, `Backpacks`, `Headwear`, `Gear`, `Special` | That category |
+  | `Plates`, `Armor`, `Rigs`, `Backpacks`, `Headwear`, `Gear`, `Crates`, `Special` | That category |
 
   `Other` and `Containers` are not tags. **If you already tagged a container with one of these words, it takes part after you update:** it collects that category, and anything else in it is moved out on the next Sort. Rename the tag ("Gear kit", say) to keep it as a plain label.
 - **`Sell`** (or `Dupes`, `Duplicates`) collects duplicate keys; see below. **If you already have a container tagged "Sell"**, the next Sort moves everything in it that isn't a duplicate key out. Rename the tag first if you want to keep its contents.
@@ -87,7 +87,7 @@ How tagged containers fill up:
 
 **Grid search.** A search field on the stash dims items that do not match and highlights containers that hold a match. Matching is a case-insensitive substring of the item name. Prefix a term with `cat:` to filter by category, for example `cat:Meds`. Valid categories:
 
-`Containers`, `Keys`, `Money`, `Info`, `Meds`, `Stims`, `Provisions`, `Ammo`, `AmmoBoxes`, `Magazines`, `Weapons`, `WeaponParts`, `Armor`, `Plates`, `Rigs`, `Backpacks`, `Headwear`, `Gear`, `Barter`, `Special`, `Other`
+`Containers`, `Keys`, `Money`, `Info`, `Meds`, `Stims`, `Provisions`, `Ammo`, `AmmoBoxes`, `Magazines`, `Weapons`, `WeaponParts`, `Armor`, `Plates`, `Rigs`, `Backpacks`, `Headwear`, `Gear`, `Crates`, `Barter`, `Special`, `Other`
 
 ### Categories
 
@@ -96,7 +96,7 @@ How tagged containers fill up:
 | Containers | Cases (simple and lockable containers, item/weapon/money/key/docs cases, etc.) |
 | Keys | Keys and keycards |
 | Money | Roubles, dollars, euros |
-| Info | Info items, maps |
+| Info | Info items, maps, posters |
 | Meds | Medical items |
 | Stims | Stimulators |
 | Provisions | Food and drink |
@@ -111,6 +111,7 @@ How tagged containers fill up:
 | Backpacks | Backpacks |
 | Headwear | Helmets, hats, and head-worn armored gear |
 | Gear | Other equipment: headphones, armbands, face and eye wear, etc. |
+| Crates | Unopened loot: sealed weapon cases, gift boxes and similar |
 | Barter | Barter items |
 | Special | Special items (e.g. compass) |
 | Other | Anything not listed above |
@@ -165,6 +166,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 | Route into Pistol case | true | As above. |
 | Route into Key case | true | As above. |
 | Route into Gingy keychain | true | As above. |
+| Route into Toolbox (Discord Version) | true | As above. |
 | Route into THICC Item case | false | As above. |
 | Route into THICC Weapon case | false | As above. |
 | Route into Item case | false | As above. |
@@ -173,6 +175,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 | Route into Simple wallet | true | As above; money only (keycards go to the Keycard holder case). |
 | Route into WZ Wallet | true | As above; money only. |
 | Route into Streamer item case | false | As above. |
+| Route into other containers | true | Also route into containers not listed above, such as cases added by other mods, by what the game says they accept. Skips quest items (hand-in cases), the Documents case, and catch-all containers whose filters cover more than 1,000 item types (like the Item and Weapon cases). |
 | Nest empty bags | false | Put empty backpacks inside larger empty ones. |
 | Merge stacks | true | Merge partial stacks before sorting (skipped if UI Fixes already does this). |
 | Merge found-in-raid with non-FIR | false | Allow merging stacks that differ in found-in-raid status. |
