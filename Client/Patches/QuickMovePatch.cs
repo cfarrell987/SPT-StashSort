@@ -6,9 +6,11 @@ using EFT.Communications;
 using EFT.InventoryLogic;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using StashSort.Core;
 using StashSort.Game;
+using SPTushonka.Reflection.Il2Cpp;
+using Il2CppGeneric = Il2CppSystem.Collections.Generic;
 
 namespace StashSort.Patches
 {
@@ -18,38 +20,13 @@ namespace StashSort.Patches
     /// </summary>
     internal class QuickMovePatch : ModulePatch
     {
-        private static AccessTools.FieldRef<ItemUiContext, List<ItemUiContext.WindowData>> _windowsRef;
-        private static AccessTools.FieldRef<GridWindow, CompoundItem> _windowItemRef;
-        private static AccessTools.FieldRef<ItemUiContext, CompoundItem> _priorityRef;
-        private static bool _resolved;
-        private static bool _broken;
-
-        private static bool Resolve()
-        {
-            if (_resolved)
-                return !_broken;
-            _resolved = true;
-            try
-            {
-                _windowsRef = AccessTools.FieldRefAccess<ItemUiContext, List<ItemUiContext.WindowData>>("_windows");
-                _windowItemRef = AccessTools.FieldRefAccess<GridWindow, CompoundItem>("_item");
-                _priorityRef = AccessTools.FieldRefAccess<ItemUiContext, CompoundItem>("_currentPriorityCompoundItem");
-            }
-            catch (Exception e)
-            {
-                _broken = true;
-                Plugin.Log.LogError($"Quick move disabled: could not resolve game fields (game update?). {e.Message}");
-            }
-            return !_broken;
-        }
-
         protected override MethodBase GetTargetMethod()
         {
             return AccessTools.Method(typeof(ItemManipulator), nameof(ItemManipulator.QuickFindAppropriatePlace));
         }
 
         [PatchPrefix]
-        public static void Prefix(Item item, ItemController controller, ref IEnumerable<CompoundItem> targets,
+        public static void Prefix(Item item, ItemController controller, ref Il2CppGeneric.IEnumerable<CompoundItem> targets,
             ItemManipulator.EMoveItemOrder order)
         {
             try
@@ -57,14 +34,14 @@ namespace StashSort.Patches
                 // Exactly the Ctrl-click UI order (not UnloadAmmo / forcePutInStash variants).
                 var moveToAnotherSide = order == ItemManipulator.EMoveItemOrder.MoveToAnotherSide;
                 // Cheap early outs: this runs on hover too.
-                if (!moveToAnotherSide || !Settings.QuickMoveEnabled.Value || !Resolve() || item == null || item.Parent == null || targets == null)
+                if (!moveToAnotherSide || !Settings.QuickMoveEnabled.Value || item == null || item.Parent == null || targets == null)
                     return;
 
                 var context = ItemUiContext.Instance;
                 if (context == null)
                     return;
                 // Vanilla narrows targets to the priority window only when the item is outside it.
-                var priority = _priorityRef(context);
+                var priority = context._currentPriorityCompoundItem;
                 if (priority != null && !item.IsChildOf(priority))
                     return;
 
@@ -72,16 +49,17 @@ namespace StashSort.Patches
                 if (windows.Count == 0)
                     return;
 
-                var targetList = targets as IList<CompoundItem> ?? targets.ToList();
+                // Copy once: every element of a game collection is an IL2CPP call.
+                var targetList = targets.ToManagedList();
                 var equipAccepts = EmptyEquipSlotAccepts(item, controller, targetList);
                 if (!QuickMoveRule.ShouldPrependOpenContainers(Settings.QuickMoveEnabled.Value, moveToAnotherSide, equipAccepts))
                     return;
 
-                targets = windows.Concat(targetList).Distinct().ToList();
+                targets = windows.Concat(targetList).Distinct().ToIl2CppList().Cast<Il2CppGeneric.IEnumerable<CompoundItem>>();
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Quick move patch failed, using vanilla targets: {e}");
+                Plugin.LogSource.LogError($"Quick move patch failed, using vanilla targets: {e}");
             }
         }
 
@@ -101,7 +79,7 @@ namespace StashSort.Patches
         private static List<CompoundItem> FindOpenContainers(ItemUiContext context, Item item)
         {
             var result = new List<CompoundItem>();
-            var windows = _windowsRef(context);
+            var windows = context._windows;
             if (windows == null)
                 return result;
 
@@ -111,7 +89,7 @@ namespace StashSort.Patches
                 var gridWindow = windows[i].Window as GridWindow;
                 if (gridWindow == null)
                     continue;
-                var windowItem = _windowItemRef(gridWindow);
+                var windowItem = gridWindow._item;
                 if (windowItem == null)
                     continue;
                 // Item is already in this window; or the window is the item (or inside it).
@@ -152,7 +130,7 @@ namespace StashSort.Patches
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning($"Could not show QuickMoveToContainer notice: {e.Message}");
+                Plugin.LogSource.LogWarning($"Could not show QuickMoveToContainer notice: {e.Message}");
             }
         }
     }

@@ -5,12 +5,13 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using StashSort.Core;
 using StashSort.Ui;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 
 namespace StashSort.Patches
 {
@@ -31,13 +32,14 @@ namespace StashSort.Patches
 
         [PatchPostfix]
         public static void Postfix(SimpleStashPanel __instance, CompoundItem item, InventoryController inventoryController,
-            bool inRaid, ItemsPanel.EItemsTab tab)
+            ItemsPanel.EItemsTab tab)
         {
             try
             {
                 var host = __instance.GetComponent<FilterFieldHost>();
                 var sortPanel = __instance._gridSortPanel;
-                bool wanted = !inRaid && Settings.SearchEnabled.Value && sortPanel != null
+                // Show no longer takes inRaid on 5.0; ItemsPanelRaidPatch records it.
+                bool wanted = !ItemsPanelRaidPatch.InRaid && Settings.SearchEnabled.Value && sortPanel != null
                     && tab == ItemsPanel.EItemsTab.Gear && item != null && inventoryController != null
                     && inventoryController.IsAllowedToSort(item);
 
@@ -63,7 +65,7 @@ namespace StashSort.Patches
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Could not add the stash filter field: {e}");
+                Plugin.LogSource.LogError($"Could not add the stash filter field: {e}");
             }
         }
 
@@ -77,7 +79,7 @@ namespace StashSort.Patches
             var parent = anchor != null ? anchor.parent : null;
             if (parent == null)
             {
-                Plugin.Log.LogWarning("Stash header not found; the stash filter field is not shown.");
+                Plugin.LogSource.LogWarning("Stash header not found; the stash filter field is not shown.");
                 return null;
             }
 
@@ -91,7 +93,7 @@ namespace StashSort.Patches
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogWarning($"Could not clone the stash search field, using a plain one: {e.Message}");
+                    Plugin.LogSource.LogWarning($"Could not clone the stash search field, using a plain one: {e.Message}");
                     field = null;
                 }
             }
@@ -151,7 +153,7 @@ namespace StashSort.Patches
                 var field = go.GetComponent<TMP_InputField>();
                 if (field == null || field.textComponent == null || field.textViewport == null || field.placeholder == null)
                 {
-                    Plugin.Log.LogWarning("Cloned stash search field is incomplete, using a plain one.");
+                    Plugin.LogSource.LogWarning("Cloned stash search field is incomplete, using a plain one.");
                     UnityEngine.Object.Destroy(go);
                     return null;
                 }
@@ -190,14 +192,16 @@ namespace StashSort.Patches
 
         private static TMP_InputField BuildMinimal(SimpleStashPanel panel, Transform parent)
         {
-            var go = new GameObject("StashSortFilter", typeof(RectTransform));
+            var go = new GameObject("StashSortFilter");
+            go.AddComponent<RectTransform>();
             go.SetActive(false);
             go.transform.SetParent(parent, false);
 
             var background = go.AddComponent<Image>();
             background.color = new Color(0f, 0f, 0f, 0.6f);
 
-            var area = new GameObject("Text Area", typeof(RectTransform));
+            var area = new GameObject("Text Area");
+            area.AddComponent<RectTransform>();
             area.transform.SetParent(go.transform, false);
             area.AddComponent<RectMask2D>();
             var areaRect = (RectTransform)area.transform;
@@ -221,7 +225,8 @@ namespace StashSort.Patches
 
         private static TextMeshProUGUI MakeText(Transform parent, string name, TMP_FontAsset font, Color color, FontStyles style)
         {
-            var go = new GameObject(name, typeof(RectTransform));
+            var go = new GameObject(name);
+            go.AddComponent<RectTransform>();
             go.transform.SetParent(parent, false);
             var text = go.AddComponent<TextMeshProUGUI>();
             if (font != null)
@@ -250,6 +255,26 @@ namespace StashSort.Patches
         }
     }
 
+    /// <summary>
+    /// Records whether the inventory screen was opened in raid. On 5.0 <see cref="SimpleStashPanel.Show"/>
+    /// no longer receives that flag, but <see cref="ItemsPanel.Show"/> still does and runs first.
+    /// </summary>
+    internal class ItemsPanelRaidPatch : ModulePatch
+    {
+        internal static bool InRaid;
+
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(ItemsPanel), nameof(ItemsPanel.Show));
+        }
+
+        [PatchPrefix]
+        public static void Prefix(bool inRaid)
+        {
+            InRaid = inRaid;
+        }
+    }
+
     /// <summary>Clears the filter when the stash panel closes so other screens aren't left dimmed.</summary>
     internal class SearchFieldClosePatch : ModulePatch
     {
@@ -271,7 +296,7 @@ namespace StashSort.Patches
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Could not clear the stash filter on close: {e}");
+                Plugin.LogSource.LogError($"Could not clear the stash filter on close: {e}");
             }
         }
     }
@@ -307,7 +332,7 @@ namespace StashSort.Patches
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Stash filter input handling failed: {e}");
+                Plugin.LogSource.LogError($"Stash filter input handling failed: {e}");
                 return true;
             }
         }
@@ -316,6 +341,10 @@ namespace StashSort.Patches
     /// <summary>Marker on the stash panel pointing at its filter field.</summary>
     internal class FilterFieldHost : MonoBehaviour
     {
+        public FilterFieldHost(IntPtr pointer) : base(pointer)
+        {
+        }
+
         public FilterField Field;
     }
 
@@ -324,15 +353,21 @@ namespace StashSort.Patches
     {
         private const float ReapplyInterval = 0.5f;
 
+        public FilterField(IntPtr pointer) : base(pointer)
+        {
+        }
+
         private TMP_InputField _input;
         private Transform _root;
-        private SearchQuery _query;
+        private Core.SearchQuery _query;
         private float _nextApply;
         private bool _focusedLastFrame;
         private RectTransform _tableTab;
         private RectTransform _searchTab;
         private RectTransform _money;
-        private readonly Vector3[] _corners = new Vector3[4];
+        private readonly Il2CppStructArray<Vector3> _corners = new Il2CppStructArray<Vector3>(4);
+        // Kept so RemoveListener gets the same game delegate AddListener did.
+        private UnityEngine.Events.UnityAction<string> _onTextChanged;
 
         public bool IsTyping
         {
@@ -343,7 +378,8 @@ namespace StashSort.Patches
         {
             _input = input;
             _root = root;
-            _input.onValueChanged.AddListener(OnTextChanged);
+            _onTextChanged = new Action<string>(OnTextChanged);
+            _input.onValueChanged.AddListener(_onTextChanged);
         }
 
         public void SetAnchors(Component tableTab, Component searchTab, Component money)
@@ -399,7 +435,7 @@ namespace StashSort.Patches
         {
             try
             {
-                var q = SearchQuery.Parse(text);
+                var q = Core.SearchQuery.Parse(text);
                 if (q.IsEmpty)
                 {
                     _query = null;
@@ -413,7 +449,7 @@ namespace StashSort.Patches
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Stash filter failed: {e}");
+                Plugin.LogSource.LogError($"Stash filter failed: {e}");
             }
         }
 
@@ -445,7 +481,7 @@ namespace StashSort.Patches
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Stash filter Esc handling failed: {e}");
+                Plugin.LogSource.LogError($"Stash filter Esc handling failed: {e}");
             }
         }
 
@@ -458,14 +494,14 @@ namespace StashSort.Patches
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError($"Could not clear the stash filter: {e}");
+                Plugin.LogSource.LogError($"Could not clear the stash filter: {e}");
             }
         }
 
         private void OnDestroy()
         {
-            if (_input != null)
-                _input.onValueChanged.RemoveListener(OnTextChanged);
+            if (_input != null && _onTextChanged != null)
+                _input.onValueChanged.RemoveListener(_onTextChanged);
         }
     }
 }

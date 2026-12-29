@@ -2,6 +2,15 @@
 
 All notable changes to StashSort. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - Unreleased
+
+### Changed
+
+- **Requires SPT 5.0.x.** Ported to the IL2CPP client and BepInEx 6. This version does not load on
+  SPT 4.1.x; use 0.2.1 there. Features and settings are unchanged. To keep your settings, copy
+  `BepInEx/config/com.crow.stashsort.cfg` from your 4.1 install into the 5.0 one.
+- Builds against the SP-Tushonka NuGet packages, so compiling no longer needs a game install.
+
 ## [0.2.1] - 2026-12-26
 
 ### Changed

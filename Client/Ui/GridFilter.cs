@@ -18,7 +18,8 @@ namespace StashSort.Ui
     {
         private const float DimAlpha = 0.25f;
         private static readonly Color HighlightColor = new Color32(0xE5, 0xC0, 0x4A, 0xFF);
-        private static readonly Predicate<IContainer> OnlyGrids = c => c is InvGrid;
+        private static readonly Il2CppSystem.Predicate<IContainer> OnlyGrids =
+            new Func<IContainer, bool>(c => c is InvGrid);
 
         private sealed class Original
         {
@@ -37,7 +38,6 @@ namespace StashSort.Ui
         private static readonly Dictionary<ItemView, Original> _touched = new Dictionary<ItemView, Original>();
         // Template id -> localized names + category; templates don't change during a session.
         private static readonly Dictionary<string, ItemText> _textCache = new Dictionary<string, ItemText>();
-        private static readonly List<GridView> _gridViews = new List<GridView>();
         private static readonly List<ItemView> _stale = new List<ItemView>();
         private static Transform _root;
         private static bool _errorLogged;
@@ -51,7 +51,7 @@ namespace StashSort.Ui
             _root = root;
         }
 
-        public static void Apply(SearchQuery q)
+        public static void Apply(Core.SearchQuery q)
         {
             if (q == null || q.IsEmpty)
             {
@@ -62,24 +62,21 @@ namespace StashSort.Ui
             {
                 if (_root == null)
                     return;
-                _root.GetComponentsInChildren(true, _gridViews);
-                foreach (var gridView in _gridViews)
+                foreach (var gridView in _root.GetComponentsInChildren<GridView>(true))
                 {
                     if (gridView == null)
                         continue;
                     foreach (var view in gridView.GridItemViews)
                         ApplyTo(view, q);
                 }
-                _gridViews.Clear();
                 PruneDestroyed();
             }
             catch (Exception e)
             {
-                _gridViews.Clear();
                 if (!_errorLogged)
                 {
                     _errorLogged = true;
-                    Plugin.Log.LogError($"Grid filter failed to apply (further errors suppressed): {e}");
+                    Plugin.LogSource.LogError($"Grid filter failed to apply (further errors suppressed): {e}");
                 }
             }
         }
@@ -103,14 +100,14 @@ namespace StashSort.Ui
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogWarning($"Grid filter could not restore an item view: {e.Message}");
+                    Plugin.LogSource.LogWarning($"Grid filter could not restore an item view: {e.Message}");
                 }
             }
             _touched.Clear();
             _errorLogged = false;
         }
 
-        private static void ApplyTo(ItemView view, SearchQuery q)
+        private static void ApplyTo(ItemView view, Core.SearchQuery q)
         {
             if (view == null || view.CanvasGroup == null)
                 return;
@@ -178,7 +175,7 @@ namespace StashSort.Ui
             return 1f;
         }
 
-        private static bool HasMatchingContents(Item item, SearchQuery q)
+        private static bool HasMatchingContents(Item item, Core.SearchQuery q)
         {
             var compound = item as CompoundItem;
             if (compound == null || compound.Grids == null || compound.Grids.Length == 0)
@@ -191,7 +188,7 @@ namespace StashSort.Ui
             return false;
         }
 
-        private static bool Matches(Item item, SearchQuery q)
+        private static bool Matches(Item item, Core.SearchQuery q)
         {
             var key = item.TemplateId.ToString();
             ItemText text;

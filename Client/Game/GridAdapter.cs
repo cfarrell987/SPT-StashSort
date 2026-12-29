@@ -4,6 +4,7 @@ using System.Linq;
 using Diz.LanguageExtensions;
 using EFT.InventoryLogic;
 using StashSort.Core;
+using Il2CppList = Il2CppSystem.Collections.Generic;
 
 namespace StashSort.Game
 {
@@ -51,7 +52,7 @@ namespace StashSort.Game
                     }
                     else if (log)
                     {
-                        Plugin.Log.LogInfo(sortItem.Name + " | " + sortItem.TemplateId + " | " + sortItem.Category);
+                        Plugin.LogSource.LogInfo(sortItem.Name + " | " + sortItem.TemplateId + " | " + sortItem.Category);
                     }
                     items.Add(sortItem);
                     byId[sortItem.Id] = item;
@@ -83,27 +84,28 @@ namespace StashSort.Game
                 if (p.Item == null || !byId.TryGetValue(p.Item.Id, out item) || !movableSet.Contains(item)
                     || !seen.Add(item) || p.GridIndex < 0 || p.GridIndex >= grids.Length)
                 {
-                    Plugin.Log.LogWarning("Layout plan does not match the container contents; not applying it.");
+                    Plugin.LogSource.LogWarning("Layout plan does not match the container contents; not applying it.");
                     return new AutomaticSortFailedError(container);
                 }
                 planned.Add(new KeyValuePair<Item, Placement>(item, p));
             }
             if (seen.Count != movable.Count)
             {
-                Plugin.Log.LogWarning("Layout plan does not place every movable item; not applying it.");
+                Plugin.LogSource.LogWarning("Layout plan does not place every movable item; not applying it.");
                 return new AutomaticSortFailedError(container);
             }
 
-            var removes = new List<ContainerRemoveResult>();
-            var adds = new List<GridAddResult>();
+            // Game lists: RollBack and the result constructor take IL2CPP collections.
+            var removes = new Il2CppList.List<ContainerRemoveResult>();
+            var adds = new Il2CppList.List<GridAddResult>();
             bool rolledBack = false;
             void RollBackAll()
             {
                 if (rolledBack)
                     return;
                 rolledBack = true;
-                adds.RollBack();
-                removes.RollBack();
+                InventoryOperationExtensions.RollBack<GridAddResult>(adds.Cast<Il2CppList.IReadOnlyList<GridAddResult>>());
+                InventoryOperationExtensions.RollBack<ContainerRemoveResult>(removes.Cast<Il2CppList.IReadOnlyList<ContainerRemoveResult>>());
             }
 
             try
@@ -135,7 +137,9 @@ namespace StashSort.Game
                 if (simulate)
                     RollBackAll();
 
-                return new ApplySortItemsPositionResult(container, removes, adds, controller);
+                return new ApplySortItemsPositionResult(container,
+                    removes.Cast<Il2CppList.IEnumerable<ContainerRemoveResult>>(),
+                    adds.Cast<Il2CppList.IEnumerable<GridAddResult>>(), controller);
             }
             catch
             {
