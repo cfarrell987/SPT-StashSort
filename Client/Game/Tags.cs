@@ -30,7 +30,7 @@ namespace StashSort.Game
                 if (!_warned)
                 {
                     _warned = true;
-                    Plugin.Log.LogWarning($"Could not read container tags; tag routing skipped for them: {e.Message}");
+                    Plugin.LogSource.LogWarning($"Could not read container tags; tag routing skipped for them: {e.Message}");
                 }
                 return null;
             }

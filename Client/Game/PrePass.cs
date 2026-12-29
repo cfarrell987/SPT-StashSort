@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Diz.LanguageExtensions;
 using EFT;
 using EFT.InventoryLogic;
+using SPTushonka.Reflection.Il2Cpp;
 using StashSort.Core;
 
 namespace StashSort.Game
@@ -52,7 +53,7 @@ namespace StashSort.Game
             else if (error == null)
                 error = await MergeStacks(container, controller, counts);
 
-            Plugin.Log.LogInfo(
+            Plugin.LogSource.LogInfo(
                 $"StashSort pre-pass: nested {counts.Nested} bags, tagged {counts.Tagged} items (evicted {counts.Evicted}, duplicates {counts.Duplicates}), routed {counts.Routed} items, merged {counts.Merged} stacks"
                 + (mergeNote != null ? " (" + mergeNote + ")" : "")
                 + (error != null ? "; stopped: " + error : ""));
@@ -494,7 +495,7 @@ namespace StashSort.Game
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning($"Could not measure case filters, using entry count: {e.Message}");
+                Plugin.LogSource.LogWarning($"Could not measure case filters, using entry count: {e.Message}");
                 measured = false;
                 return ids.Count;
             }
@@ -563,14 +564,14 @@ namespace StashSort.Game
         private static bool CanMove(Item item)
         {
             return GridAdapter.IsMovable(item)
-                && !item.GetAllItems().Any(i => !ReferenceEquals(i, item) && i.PinLockState != EItemPinLockState.Free);
+                && !item.GetAllItems().Any(i => i != item && i.PinLockState != EItemPinLockState.Free);
         }
 
         /// <summary>Target is not locked, not the item, and not inside the item.</summary>
         private static bool CanReceive(Item item, CompoundItem target)
         {
             return target.PinLockState != EItemPinLockState.Locked
-                && !ReferenceEquals(item, target)
+                && item != target
                 && !target.IsChildOf(item);
         }
 
@@ -595,7 +596,8 @@ namespace StashSort.Game
         {
             if (operation.Failed)
                 return operation.Error;
-            var result = await controller.TryRunNetworkTransaction(operation);
+            // Game tasks are IL2CPP tasks; AsManaged makes them awaitable on the main thread.
+            var result = await controller.TryRunNetworkTransaction(operation).AsManaged();
             if (result.Failed)
                 return new StringError(result.Error?.ToString() ?? "operation failed");
             return null;

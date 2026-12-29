@@ -7,7 +7,7 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using StashSort.Game;
 using UnityEngine.EventSystems;
 
@@ -23,31 +23,27 @@ namespace StashSort.Patches
     {
         private const string SortConfirmationKey = "UI/Inventory/SortAcceptConfirmation";
 
-        // _item/_controller/_inProgress are private in the installed assembly (only serialized
-        // fields are public), so read them via Harmony injection / a field ref.
-        private static readonly AccessTools.FieldRef<GridSortPanel, bool> InProgress =
-            AccessTools.FieldRefAccess<GridSortPanel, bool>("_inProgress");
-        private static readonly AccessTools.FieldRef<GridSortPanel, CompoundItem> PanelItem =
-            AccessTools.FieldRefAccess<GridSortPanel, CompoundItem>("_item");
-
         protected override MethodBase GetTargetMethod()
         {
             return AccessTools.Method(typeof(GridSortPanel), nameof(GridSortPanel.ButtonClickHandler));
         }
 
         [PatchPrefix]
-        public static bool Prefix(GridSortPanel __instance, CompoundItem ____item, InventoryController ____controller)
+        public static bool Prefix(GridSortPanel __instance)
         {
             if (!Settings.Enabled.Value)
                 return true;
 
             EventSystem.current.SetSelectedGameObject(null);
-            if (InProgress(__instance))
+            if (__instance._inProgress)
                 return false;
 
+            // Private game fields are public properties in the IL2CPP interop.
+            var item = __instance._item;
+            var controller = __instance._controller;
             ItemUiContext.Instance.ShowMessageWindow(SortConfirmationKey.Localized(),
-                () => { var _ = RunAsync(__instance, ____item, ____controller); },
-                () => { });
+                new Action(() => { var _ = RunAsync(__instance, item, controller); }),
+                new Action(() => { }));
             return false;
         }
 
@@ -56,7 +52,7 @@ namespace StashSort.Patches
         {
             try
             {
-                if (panel == null || InProgress(panel))
+                if (panel == null || panel._inProgress)
                     return;
 
                 try
@@ -72,7 +68,7 @@ namespace StashSort.Patches
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogError("StashSort pre-pass failed, sorting anyway: " + e);
+                    Plugin.LogSource.LogError("StashSort pre-pass failed, sorting anyway: " + e);
                 }
                 finally
                 {
@@ -85,16 +81,16 @@ namespace StashSort.Patches
                 if (panel == null)
                     return;
                 // The panel may have been re-shown for another container during the await.
-                if (PanelItem(panel) != item)
+                if (panel._item != item)
                 {
-                    Plugin.Log.LogWarning("StashSort: sort panel switched containers during the pre-pass; skipping sort.");
+                    Plugin.LogSource.LogWarning("StashSort: sort panel switched containers during the pre-pass; skipping sort.");
                     return;
                 }
                 panel.Sort();
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError("StashSort sort button handler failed: " + e);
+                Plugin.LogSource.LogError("StashSort sort button handler failed: " + e);
             }
         }
     }

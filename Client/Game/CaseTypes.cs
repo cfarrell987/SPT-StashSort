@@ -6,7 +6,7 @@ namespace StashSort.Game
 {
     /// <summary>
     /// Named case types and their template ids, used for the per-case routing toggles.
-    /// Ids verified against SPT 4.1 items.json / en.json. Names absent from this game
+    /// Ids verified against SPT 5.0 (client 1.3.5) items.json / en.json. Names absent from this game
     /// version ("Scav junk box", "Weapons case" as a distinct item) are omitted.
     /// </summary>
     internal static class CaseTypes

@@ -1,12 +1,12 @@
 # StashSort
 
-A BepInEx client mod for SPT 4.1.x. It makes the stash Sort button produce a layout you choose, can first tidy items into the cases built for them, adds a search filter to the stash grid, and replaces QuickMoveToContainer with a Ctrl-click that still equips gear first.
+A BepInEx client mod for SPT 5.0.x. It makes the stash Sort button produce a layout you choose, can first tidy items into the cases built for them, adds a search filter to the stash grid, and replaces QuickMoveToContainer with a Ctrl-click that still equips gear first.
 
 Nothing sorts automatically. Everything happens when you click Sort (or Ctrl-click an item).
 
 ## Requirements
 
-- SPT 4.1.x
+- SPT 5.0.x (BepInEx 6). Version 0.2.1 is the last release for SPT 4.1.x.
 
 ## Install
 
@@ -51,6 +51,7 @@ The "quest-needed items first" ordering from the design spec is not available ye
   | Ground Zero | `Ground Zero`, `GZ` |
   | Terminal | `Terminal` |
   | The Labyrinth | `Labyrinth`, `The Labyrinth` |
+  | Icebreaker | `Icebreaker` |
 
   A key that opens doors on several maps (the Factory emergency exit key) belongs to each of them. A few test, unused or unclear keys (car keys, the Machinery key, the Weapon safe key and similar) have no map and are ignored by map tags.
 - **A tag starting with `?`** is a search, in the same syntax as the grid search: `?ledx`, `?cat:Keys factory`. The container collects every item whose own name or category matches. A case holding a match is not moved because of what is inside it.
@@ -209,9 +210,11 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 ## Building from source
 
 ```
-dotnet build Client -c Release -p:SPTPath=<SPT root>
+dotnet build Client -c Release
 dotnet test Tests
 ```
+
+Needs the .NET 10 SDK. No game install is needed to compile: the game, BepInEx and SPT assemblies come from the SP-Tushonka NuGet feed configured in `nuget.config`.
 
 The key → map table (`Client/Core/KeyMaps.cs`) is generated. Before a release, refresh it from tarkov.dev's map data and SPT's item database:
 
@@ -221,7 +224,7 @@ python3 tools/gen-keymaps.py --spt <SPT root>
 
 It prints any keys left without a map. Add the real ones to `tools/keymaps-overrides.json` and run it again.
 
-`SPTPath` can also come from the `SPTPATH` environment variable. The build writes `dist/BepInEx/plugins/StashSort/StashSort.dll` and packages `StashSort-<version>.zip` at the repo root. A Debug build also copies the plugin into `<SPT root>/BepInEx/plugins/StashSort/` and produces `StashSort-Debug-<version>.zip`.
+The build writes `dist/BepInEx/plugins/StashSort/StashSort.dll` and packages `StashSort-<version>.zip` at the repo root. A Debug build produces `StashSort-Debug-<version>.zip`, and with `-p:SPTPath=<SPT root>` (or the `SPTPATH` environment variable) also copies the plugin into `<SPT root>/BepInEx/plugins/StashSort/`.
 
 ## License
 

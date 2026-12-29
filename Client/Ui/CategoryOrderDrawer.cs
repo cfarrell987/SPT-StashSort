@@ -49,7 +49,7 @@ namespace StashSort.Ui
             catch (Exception e)
             {
                 GUI.enabled = true;
-                Plugin.Log.LogError($"Category order editor failed: {e.Message}");
+                Plugin.LogSource.LogError($"Category order editor failed: {e.Message}");
             }
         }
 

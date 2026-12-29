@@ -11,7 +11,7 @@ namespace StashSort.Game
     {
         private const int MaxChainSteps = 64;
 
-        // All ids verified against SPT 4.1 items.json.
+        // All ids verified against SPT 5.0 (client 1.3.5) items.json.
         private const string SimpleContainer = "5795f317245977243854e041";
         private const string LockableContainer = "5671435f4bdc2d96058b4569";
         private const string Key = "543be5e94bdc2df1348b4568";

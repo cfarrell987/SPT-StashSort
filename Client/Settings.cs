@@ -90,7 +90,7 @@ namespace StashSort
             var order = CategoryOrder.Parse(CategoryOrderSetting.Value, out unknown);
             var current = CategoryOrderSetting.Value ?? "";
             if (unknown.Count > 0 && current != _lastLoggedCategories)
-                Plugin.Log.LogWarning("Ignoring unknown categories in 'Category order': " + string.Join(", ", unknown.ToArray()));
+                Plugin.LogSource.LogWarning("Ignoring unknown categories in 'Category order': " + string.Join(", ", unknown.ToArray()));
             _lastLoggedCategories = unknown.Count > 0 ? current : null;
 
             return new SortOptions

@@ -18,6 +18,7 @@ namespace StashSort.Tests
         [InlineData("Night Factory", "Factory")]
         [InlineData("labs", "The Lab")]
         [InlineData("The Labyrinth", "The Labyrinth")]
+        [InlineData("icebreaker", "Icebreaker")]
         public void Map_AcceptsFormsCaseAndSpace(string tag, string expected)
         {
             var r = TagRule.Parse(tag);

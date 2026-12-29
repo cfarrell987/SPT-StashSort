@@ -4,7 +4,7 @@ using Diz.LanguageExtensions;
 using EFT.Communications;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using StashSort.Core;
 using StashSort.Game;
 
@@ -60,7 +60,7 @@ namespace StashSort.Patches
                 var result = GridAdapter.BuildResult(sortedItem, controller, placements, byId, simulate);
                 if (result.Failed)
                 {
-                    Plugin.Log.LogWarning("StashSort layout could not be applied, using default sort: " + result.Error);
+                    Plugin.LogSource.LogWarning("StashSort layout could not be applied, using default sort: " + result.Error);
                     WarnNoFit();
                     return true;
                 }
@@ -70,7 +70,7 @@ namespace StashSort.Patches
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError("StashSort layout failed, using default sort: " + e);
+                Plugin.LogSource.LogError("StashSort layout failed, using default sort: " + e);
                 return true;
             }
         }
