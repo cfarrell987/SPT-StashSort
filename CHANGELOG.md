@@ -10,6 +10,13 @@ All notable changes to StashSort. Versions follow [Semantic Versioning](https://
   SPT 4.1.x; use 0.2.1 there. Features and settings are unchanged. To keep your settings, copy
   `BepInEx/config/com.crow.stashsort.cfg` from your 4.1 install into the 5.0 one.
 - Builds against the SP-Tushonka NuGet packages, so compiling no longer needs a game install.
+- Key map refreshed for client 1.3.5: 21 more keys and keycards now follow map tags (Customs,
+  Streets, Terminal, The Lab, Reserve, Woods, Lighthouse, Interchange). The Health Resort and
+  Tarkov City souvenir keys are quest items in 1.3.5 and are no longer keys.
+
+### Added
+
+- **Icebreaker** map tag (`Icebreaker`): collects the four Boreas keycards.
 
 ## [0.2.1] - 2026-12-26
 

@@ -44,6 +44,7 @@ namespace StashSort.Core
                 { "terminal", "Terminal" },
                 { "labyrinth", "The Labyrinth" },
                 { "the labyrinth", "The Labyrinth" },
+                { "icebreaker", "Icebreaker" },
             };
 
         private static readonly IReadOnlyList<string> _all = _forms.Values.Distinct().ToList();

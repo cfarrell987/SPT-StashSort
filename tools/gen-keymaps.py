@@ -39,6 +39,7 @@ NORMALIZED = {
     "ground-zero-21": "Ground Zero",
     "terminal": "Terminal",
     "the-labyrinth": "The Labyrinth",
+    "icebreaker": "Icebreaker",
 }
 
 # Whole words in a key's English text that name a map.
@@ -55,6 +56,7 @@ TEXT_WORDS = {
     "Ground Zero": ["ground zero"],
     "Terminal": ["terminal"],
     "The Labyrinth": ["labyrinth"],
+    "Icebreaker": ["icebreaker", "boreas"],
 }
 
 

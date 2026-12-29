@@ -51,6 +51,7 @@ The "quest-needed items first" ordering from the design spec is not available ye
   | Ground Zero | `Ground Zero`, `GZ` |
   | Terminal | `Terminal` |
   | The Labyrinth | `Labyrinth`, `The Labyrinth` |
+  | Icebreaker | `Icebreaker` |
 
   A key that opens doors on several maps (the Factory emergency exit key) belongs to each of them. A few test, unused or unclear keys (car keys, the Machinery key, the Weapon safe key and similar) have no map and are ignored by map tags.
 - **A tag starting with `?`** is a search, in the same syntax as the grid search: `?ledx`, `?cat:Keys factory`. The container collects every item whose own name or category matches. A case holding a match is not moved because of what is inside it.
