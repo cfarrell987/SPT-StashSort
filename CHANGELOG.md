@@ -2,6 +2,19 @@
 
 All notable changes to StashSort. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Cases inside other containers (a Medicine case in a THICC) are now filled by case routing and
+  tag routing, at any depth. Untagged ones fill by type, so no tags are needed; tagged ones fill by
+  their tag. Nested cases are never moved.
+
+### Changed
+
+- Routing into many cases is faster: each case template is measured once, cases are ordered once
+  per step, and a full case is not searched again for items its size or larger.
+
 ## [0.3.0] - Unreleased
 
 ### Changed

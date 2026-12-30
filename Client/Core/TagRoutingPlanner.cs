@@ -46,6 +46,16 @@ namespace StashSort.Core
         public const string DocumentsCase = "590c60fc86f77412b13fddcf";
 
         /// <summary>
+        /// A case inside another container (depth 2 or more) that some routing step could fill stays
+        /// where it is: never a source, whatever the case toggles. Cases on the grid (depth 1) keep their
+        /// 0.3.0 behaviour.
+        /// </summary>
+        public static bool StaysInPlace(int depth, bool tagged, bool isCase)
+        {
+            return depth > 1 && (tagged || isCase);
+        }
+
+        /// <summary>
         /// Tagged containers the item may move into, first choice first: map tags before category and
         /// query tags, then grid order. Empty when the item is itself a tagged container. An item
         /// already in a container whose tag matches it is only offered better-ranked containers.
@@ -62,8 +72,29 @@ namespace StashSort.Core
         /// </param>
         public static List<TagTarget> CandidatesFor(TagSource source, IEnumerable<TagTarget> targets, ISet<string> movedContainers)
         {
+            if (targets == null)
+                return new List<TagTarget>();
+            return CandidatesFromOrdered(source, Order(targets), movedContainers);
+        }
+
+        /// <summary>Routing order: tag rank (map tags first), then grid order. Nulls dropped.
+        /// Doesn't depend on the item, so a step sorts once and filters per item.</summary>
+        public static List<TagTarget> Order(IEnumerable<TagTarget> targets)
+        {
+            return targets
+                .Where(t => t != null)
+                .OrderBy(t => t.Rule != null ? t.Rule.Rank : int.MaxValue)
+                .ThenBy(t => t.OrderInGrid)
+                .ThenBy(t => t.Id, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        /// <summary>As <see cref="CandidatesFor(TagSource, IEnumerable{TagTarget}, ISet{string})"/>, from targets
+        /// already in <see cref="Order"/>; keeps their order.</summary>
+        public static List<TagTarget> CandidatesFromOrdered(TagSource source, IReadOnlyList<TagTarget> ordered, ISet<string> movedContainers)
+        {
             var result = new List<TagTarget>();
-            if (source == null || source.Item == null || targets == null || source.Fixed)
+            if (source == null || source.Item == null || ordered == null || source.Fixed)
                 return result;
             if (source.ContainerId != null && movedContainers != null && movedContainers.Contains(source.ContainerId))
                 return result;
@@ -77,7 +108,7 @@ namespace StashSort.Core
             if (mustBeat == 0)
                 return result;
 
-            result.AddRange(targets.Where(t =>
+            result.AddRange(ordered.Where(t =>
                 t != null
                 && t.Rule != null
                 && t.Rule.IsActive
@@ -85,12 +116,7 @@ namespace StashSort.Core
                 && t.Id != source.ContainerId
                 && t.Rule.Rank < mustBeat
                 && t.Rule.Matches(source.Item)));
-
-            return result
-                .OrderBy(t => t.Rule.Rank)
-                .ThenBy(t => t.OrderInGrid)
-                .ThenBy(t => t.Id, StringComparer.Ordinal)
-                .ToList();
+            return result;
         }
 
         /// <summary>

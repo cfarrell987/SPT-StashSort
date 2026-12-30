@@ -187,5 +187,33 @@ namespace StashSort.Tests
             Assert.True(TagRoutingPlanner.MayPullFrom(Category.Containers, Documents, none, TagPullFrom.AllContainers));
             Assert.True(TagRoutingPlanner.MayPullFrom(Category.Containers, KeyTool, none, TagPullFrom.AllContainers));
         }
+            [Fact]
+        public void FromOrdered_MatchesCandidatesFor()
+        {
+            var targets = new[] { T("late", "Customs", 2), T("Q", "?key", 0), T("early", "customs", 1), T("W", "Woods", 3) };
+            var moved = new HashSet<string>();
+            foreach (var source in new[] { Key(CustomsKey), Key(CustomsKey, "Q", "?key"), Key(ExitKey) })
+            {
+                var expected = Ids(TagRoutingPlanner.CandidatesFor(source, targets, moved));
+                Assert.Equal(expected, Ids(TagRoutingPlanner.CandidatesFromOrdered(source, TagRoutingPlanner.Order(targets), moved)));
+            }
+        }
+
+        [Fact]
+        public void Order_DropsNulls()
+        {
+            Assert.Equal(new[] { "A" }, TagRoutingPlanner.Order(new[] { null, T("A", "Customs", 0) }).Select(t => t.Id));
+        }
+
+        [Theory]
+        [InlineData(1, false, true, false)]  // a case on the grid: 0.3.0 behaviour, may be routed
+        [InlineData(2, false, false, false)] // a plain item inside a container
+        [InlineData(2, true, false, true)]   // a tagged case inside a container
+        [InlineData(2, false, true, true)]   // an untagged case inside a container, whatever the case toggles
+        [InlineData(3, false, true, true)]
+        public void NestedCasesStayPut(int depth, bool tagged, bool isCase, bool stays)
+        {
+            Assert.Equal(stays, TagRoutingPlanner.StaysInPlace(depth, tagged, isCase));
+        }
     }
 }
