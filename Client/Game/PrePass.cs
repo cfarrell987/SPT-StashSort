@@ -12,8 +12,8 @@ namespace StashSort.Game
 {
     /// <summary>
     /// Runs before the layout when Sort is pressed: nests empty bags, fills tagged containers,
-    /// routes loose items into matching cases, then merges partial stacks. Works only on top-level items of the sorted
-    /// container's grids. Pinned/locked items never move; locked containers never receive.
+    /// routes loose items into matching cases, then merges partial stacks. Moves top-level items of the sorted
+    /// container's grids (and, for tags, the contents of containers on it); cases at any depth receive. Pinned/locked items never move; locked containers never receive.
     /// Every operation is built as the game's UI does (<c>simulate: true</c>) and executed by
     /// <see cref="ItemController.TryRunNetworkTransaction"/>, which applies it and syncs the server.
     /// Stops at the first failed operation and returns its error.
@@ -35,6 +35,7 @@ namespace StashSort.Game
             var counts = new Counts();
             Error error = null;
             Tags.ResetWarning();
+            _specificityByTemplate.Clear();
 
             if (Settings.NestBags.Value)
                 error = await NestBags(container, controller, counts);
@@ -108,59 +109,57 @@ namespace StashSort.Game
 
         // ---- cases --------------------------------------------------------------------------
 
+        /// <summary>
+        /// Moves loose items on the sorted grid into matching cases: cases on the grid and cases inside
+        /// other containers, at any depth (a Medicine case in a THICC). Cases never move here.
+        /// </summary>
         private static async Task<Error> RouteToCases(CompoundItem container, InventoryController controller, Counts counts)
         {
             var enabled = Settings.EnabledCaseTypes();
             if (enabled.Count == 0)
                 return null;
 
-            var items = TopLevel(container);
             var itemsById = new Dictionary<string, Item>();
             var caseById = new Dictionary<string, CompoundItem>();
             var targets = new List<CaseTarget>();
+            var paths = new List<IReadOnlyList<int>>();
             var sources = new List<SortItem>();
 
-            int order = 0;
-            foreach (var item in items)
+            foreach (var item in TopLevel(container))
             {
-                string caseType = CaseTypes.TypeOf(item.TemplateId.ToString());
-                bool tagged = Tags.RuleOf(item).IsActive;
-                int? specificity = null; // measured below for listed cases
-                int otherSpecificity;
-                if (caseType == null && IsOtherContainer(item, out otherSpecificity))
-                {
-                    caseType = OtherContainers.CaseType;
-                    specificity = otherSpecificity;
-                }
-                if (caseType == null)
-                {
-                    if (CanMove(item) && !tagged)
-                    {
-                        var sortItem = ItemClassifier.ToSortItem(item, false);
-                        itemsById[sortItem.Id] = item;
-                        sources.Add(sortItem);
-                    }
+                int? _;
+                if (CaseTypeOf(item, out _) != null || !CanMove(item) || Tags.RuleOf(item).IsActive)
                     continue;
-                }
+                var sortItem = ItemClassifier.ToSortItem(item, false);
+                itemsById[sortItem.Id] = item;
+                sources.Add(sortItem);
+            }
 
-                var caseItem = item as CompoundItem;
-                if (caseItem == null || caseItem.PinLockState == EItemPinLockState.Locked)
-                    continue;
-                if (tagged)
+            foreach (var (caseItem, path) in WalkContainers(container))
+            {
+                int? specificity;
+                string caseType = CaseTypeOf(caseItem, out specificity);
+                if (caseType == null
+                    || caseItem.PinLockState == EItemPinLockState.Locked
+                    || Tags.RuleOf(caseItem).IsActive)
                     continue; // a tagged case only takes what its tag matches (RouteToTags)
-                string id = item.Id.ToString();
+                string id = caseItem.Id.ToString();
                 caseById[id] = caseItem;
                 targets.Add(new CaseTarget
                 {
                     Id = id,
                     CaseType = caseType,
                     Specificity = specificity ?? Specificity(caseItem),
-                    OrderInGrid = order++,
                     Preferred = CaseTypes.Preferred.Contains(caseType),
                 });
+                paths.Add(path);
             }
             if (targets.Count == 0 || sources.Count == 0)
                 return null;
+            var ranks = GridPath.Ranks(paths);
+            for (int i = 0; i < targets.Count; i++)
+                targets[i].OrderInGrid = ranks[i];
+            var ordered = RoutingPlanner.Order(targets);
 
             // The case takes this kind of item (filters, lock, ancestry, category limit), room or not.
             Func<SortItem, CaseTarget, bool> takesKind = (s, t) =>
@@ -173,9 +172,25 @@ namespace StashSort.Game
                     && target.Grids.Any(g => g.CanAccept(item));
             };
 
+            // Partial stacks already in the cases, so stackables top them up before taking a cell.
+            var stacks = new StackIndex();
+            var stacksById = new Dictionary<string, Item>();
+            foreach (var t in ordered)
+            {
+                foreach (var inner in TopLevel(caseById[t.Id]))
+                {
+                    if (inner.StackMaxSize <= 1)
+                        continue;
+                    var info = ToStackInfo(inner);
+                    stacksById[info.Id] = inner;
+                    stacks.Add(t.Id, info);
+                }
+            }
+
+            var full = new FullCaseCache();
             foreach (var source in sources)
             {
-                var candidates = RoutingPlanner.CandidatesFor(source, targets, enabled, takesKind);
+                var candidates = RoutingPlanner.CandidatesFromOrdered(source, ordered, enabled, takesKind);
                 if (candidates.Count == 0)
                     continue;
                 var item = itemsById[source.Id];
@@ -183,24 +198,8 @@ namespace StashSort.Game
                 // Stackables top up partial stacks already in the cases first, in routing order.
                 if (item.StackMaxSize > 1)
                 {
-                    var stackSource = ToStackInfo(item);
-                    var stacksById = new Dictionary<string, Item>();
-                    var perTarget = new List<IReadOnlyList<StackInfo>>();
-                    foreach (var c in candidates)
-                    {
-                        var list = new List<StackInfo>();
-                        foreach (var inner in TopLevel(caseById[c.Id]))
-                        {
-                            if (inner.StackMaxSize <= 1)
-                                continue;
-                            var info = ToStackInfo(inner);
-                            stacksById[info.Id] = inner;
-                            list.Add(info);
-                        }
-                        perTarget.Add(list);
-                    }
-
-                    var plan = StackFirstPlanner.Plan(stackSource, perTarget, Settings.MergeFirWithNonFir.Value);
+                    var perTarget = stacks.For(StackKey(item), candidates.Select(c => c.Id).ToList());
+                    var plan = StackFirstPlanner.Plan(ToStackInfo(item), perTarget, Settings.MergeFirWithNonFir.Value);
                     foreach (var (toId, _) in plan.Merges)
                     {
                         var to = stacksById[toId];
@@ -210,6 +209,7 @@ namespace StashSort.Game
                         var mergeError = await Execute(ItemManipulator.TransferOrMerge(item, to, controller, simulate: true), controller);
                         if (mergeError != null)
                             return mergeError;
+                        stacks.SetCount(toId, to.StackObjectsCount);
                         counts.Merged++;
                     }
                     if (plan.Remaining <= 0)
@@ -221,17 +221,72 @@ namespace StashSort.Game
 
                 foreach (var c in candidates)
                 {
-                    var address = FindAddress(item, caseById[c.Id], controller);
+                    var address = FindAddress(item, caseById[c.Id], controller, full, source.Width, source.Height);
                     if (address == null)
                         continue;
                     var error = await Execute(ItemManipulator.Move(item, address, controller, simulate: true), controller);
                     if (error != null)
                         return error;
+                    if (item.StackMaxSize > 1)
+                    {
+                        var info = ToStackInfo(item);
+                        stacksById[info.Id] = item;
+                        stacks.Add(c.Id, info);
+                    }
                     counts.Routed++;
                     break;
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// The routing case type of an item: a listed case type, or <see cref="OtherContainers.CaseType"/>
+        /// for a container "Route into other containers" may fill (its specificity measured on the way); else null.
+        /// </summary>
+        private static string CaseTypeOf(Item item, out int? specificity)
+        {
+            specificity = null;
+            string caseType = CaseTypes.TypeOf(item.TemplateId.ToString());
+            int other;
+            if (caseType == null && IsOtherContainer(item, out other))
+            {
+                caseType = OtherContainers.CaseType;
+                specificity = other;
+            }
+            return caseType;
+        }
+
+        /// <summary>
+        /// Every container reachable through the grids of <paramref name="container"/> (not itself), depth
+        /// first, with its path: the reading order at each level from the sorted grid down. Backpacks and
+        /// rigs are walked too, so a case inside one is found.
+        /// </summary>
+        private static List<(CompoundItem Container, List<int> Path)> WalkContainers(CompoundItem container)
+        {
+            var result = new List<(CompoundItem Container, List<int> Path)>();
+            Walk(container, new List<int>(), result);
+            return result;
+        }
+
+        private static void Walk(CompoundItem parent, List<int> prefix, List<(CompoundItem Container, List<int> Path)> result)
+        {
+            var grids = parent.Grids;
+            if (grids == null)
+                return;
+            for (int g = 0; g < grids.Length; g++)
+            {
+                var grid = grids[g];
+                foreach (var item in grid.Items)
+                {
+                    var compound = item as CompoundItem;
+                    if (compound == null || compound.Grids == null || compound.Grids.Length == 0)
+                        continue;
+                    var path = new List<int>(prefix) { ReadingOrder(g, grid, item) };
+                    result.Add((compound, path));
+                    Walk(compound, path, result);
+                }
+            }
         }
 
         /// <summary>
@@ -282,22 +337,40 @@ namespace StashSort.Game
         private static async Task<Error> RouteToTags(CompoundItem container, InventoryController controller, Counts counts)
         {
             var topLevel = TopLevel(container);
+            var walk = WalkContainers(container);
             var targets = new List<TagTarget>();
+            var paths = new List<IReadOnlyList<int>>();
             var targetById = new Dictionary<string, CompoundItem>();
             var rules = new Dictionary<Item, TagRule>();
             foreach (var item in topLevel)
+                rules[item] = Tags.RuleOf(item);
+            // Cases inside other containers stay where they are: never sources here.
+            var nestedTargets = new HashSet<string>(StringComparer.Ordinal);
+            var nestedTagged = new List<CompoundItem>();
+            foreach (var (compound, path) in walk)
             {
-                var rule = Tags.RuleOf(item);
-                rules[item] = rule;
-                var compound = item as CompoundItem;
-                if (!rule.IsActive || compound == null || compound.PinLockState == EItemPinLockState.Locked)
+                var rule = path.Count == 1 ? rules[compound] : Tags.RuleOf(compound);
+                string id = compound.Id.ToString();
+                if (path.Count > 1)
+                {
+                    int? _;
+                    if (TagRoutingPlanner.StaysInPlace(path.Count, rule.IsActive, CaseTypeOf(compound, out _) != null))
+                        nestedTargets.Add(id);
+                    if (rule.IsActive)
+                        nestedTagged.Add(compound);
+                }
+                if (!rule.IsActive || compound.PinLockState == EItemPinLockState.Locked)
                     continue;
-                string id = item.Id.ToString();
                 targetById[id] = compound;
-                targets.Add(new TagTarget { Id = id, Rule = rule, OrderInGrid = ReadingOrder(container, item) });
+                targets.Add(new TagTarget { Id = id, Rule = rule });
+                paths.Add(path);
             }
             if (targets.Count == 0)
                 return null;
+            var ranks = GridPath.Ranks(paths);
+            for (int i = 0; i < targets.Count; i++)
+                targets[i].OrderInGrid = ranks[i];
+            var orderedTargets = TagRoutingPlanner.Order(targets);
 
             var sources = new List<(Item Item, TagSource Source)>();
             foreach (var item in topLevel)
@@ -306,6 +379,7 @@ namespace StashSort.Game
                     sources.Add((item, new TagSource { Item = ToTagItem(item), OwnRule = rules[item] }));
             }
             var pullFrom = Settings.TagPullFromSetting.Value;
+            var readFrom = new List<(CompoundItem Container, TagRule Rule)>();
             foreach (var item in topLevel)
             {
                 var source = item as CompoundItem;
@@ -318,9 +392,21 @@ namespace StashSort.Game
                 if (!containerRule.IsActive
                     && !TagRoutingPlanner.MayPullFrom(ItemClassifier.Classify(source), source.TemplateId.ToString(), containerRule, pullFrom))
                     continue;
+                readFrom.Add((source, containerRule));
+            }
+            // Tagged cases inside other containers are read too, for the same reason.
+            foreach (var nested in nestedTagged)
+            {
+                if (nested.PinLockState != EItemPinLockState.Locked)
+                    readFrom.Add((nested, Tags.RuleOf(nested)));
+            }
+            foreach (var (source, containerRule) in readFrom)
+            {
                 string containerId = source.Id.ToString();
                 foreach (var child in source.Grids.SelectMany(g => g.Items).ToList())
                 {
+                    if (nestedTargets.Contains(child.Id.ToString()))
+                        continue;
                     bool movable = CanMove(child);
                     // Pinned/locked items in a tagged container still count as copies (duplicate keys).
                     if (!movable && !containerRule.IsActive)
@@ -336,7 +422,8 @@ namespace StashSort.Game
                 }
             }
 
-            var duplicates = TagRoutingPlanner.Duplicates(sources.Select(x => x.Source), targets);
+            var duplicates = TagRoutingPlanner.Duplicates(sources.Select(x => x.Source), orderedTargets);
+            var full = new FullCaseCache();
             var moved = new HashSet<string>(StringComparer.Ordinal);
             // Duplicates leave first, each followed straight away by the copy kept in its place, so
             // nothing else takes the freed slot. Then everything else.
@@ -364,7 +451,8 @@ namespace StashSort.Game
                 bool isDuplicate = duplicates.TryGetValue(source.Item.Id, out dup);
                 if (isDuplicate && dup.Stay)
                     continue;
-                var choices = isDuplicate ? dup.Destinations : TagRoutingPlanner.CandidatesFor(source, targets, moved);
+                var choices = isDuplicate ? dup.Destinations : TagRoutingPlanner.CandidatesFromOrdered(source, orderedTargets, moved);
+                var size = item.CalculateCellSize();
 
                 bool placed = false;
                 foreach (var candidate in choices)
@@ -372,12 +460,14 @@ namespace StashSort.Game
                     var target = targetById[candidate.Id];
                     if (!CanReceive(item, target))
                         continue;
-                    var address = FindAddress(item, target, controller);
+                    var address = FindAddress(item, target, controller, full, size.X, size.Y);
                     if (address == null)
                         continue; // full or filtered: try the next one
                     var error = await Execute(ItemManipulator.Move(item, address, controller, simulate: true), controller);
                     if (error != null)
                         return error;
+                    if (source.ContainerId != null)
+                        full.Forget(source.ContainerId); // it has room again
                     if (isDuplicate)
                         counts.Duplicates++;
                     else
@@ -398,6 +488,8 @@ namespace StashSort.Game
                 var evictError = await Execute(ItemManipulator.Move(item, loose, controller, simulate: true), controller);
                 if (evictError != null)
                     return evictError;
+                if (source.ContainerId != null)
+                    full.Forget(source.ContainerId);
                 counts.Evicted++;
                 moved.Add(source.Item.Id);
             }
@@ -410,14 +502,16 @@ namespace StashSort.Game
             for (int g = 0; g < container.Grids.Length; g++)
             {
                 var grid = container.Grids[g];
-                if (!grid.Items.Contains(item))
-                    continue;
-                var loc = grid.GetItemLocation(item);
-                if (loc == null)
-                    break;
-                return g * 1000000 + loc.y * 1000 + loc.x;
+                if (grid.Items.Contains(item))
+                    return ReadingOrder(g, grid, item);
             }
             return int.MaxValue;
+        }
+
+        private static int ReadingOrder(int gridIndex, EFT.InventoryLogic.Grid grid, Item item)
+        {
+            var loc = grid.GetItemLocation(item);
+            return loc == null ? int.MaxValue : gridIndex * 1000000 + loc.y * 1000 + loc.x;
         }
 
         private static TagItem ToTagItem(Item item)
@@ -463,7 +557,25 @@ namespace StashSort.Game
 
         /// <param name="measured">False when the item templates were unavailable and the result is
         /// only the filter entry count (too small to tell a catch-all case apart).</param>
+        /// <summary>Measured once per template per sort: cases of one template share their filters.</summary>
+        private static readonly Dictionary<string, (int Value, bool Measured)> _specificityByTemplate =
+            new Dictionary<string, (int Value, bool Measured)>(StringComparer.Ordinal);
+
         private static int Specificity(CompoundItem caseItem, out bool measured)
+        {
+            string template = caseItem.TemplateId.ToString();
+            (int Value, bool Measured) known;
+            if (_specificityByTemplate.TryGetValue(template, out known))
+            {
+                measured = known.Measured;
+                return known.Value;
+            }
+            int value = MeasureSpecificity(caseItem, out measured);
+            _specificityByTemplate[template] = (value, measured);
+            return value;
+        }
+
+        private static int MeasureSpecificity(CompoundItem caseItem, out bool measured)
         {
             measured = false;
             var ids = new List<string>();
@@ -573,6 +685,35 @@ namespace StashSort.Game
             return target.PinLockState != EItemPinLockState.Locked
                 && item != target
                 && !target.IsChildOf(item);
+        }
+
+        /// <summary>
+        /// As <see cref="FindAddress(Item, CompoundItem, InventoryController)"/>, skipping a target the cache
+        /// knows has no room for an item this size, and recording it when the target accepts the item's
+        /// kind but no grid has a free spot. <paramref name="width"/>/<paramref name="height"/> are unrotated.
+        /// </summary>
+        private static GridItemAddress FindAddress(Item item, CompoundItem target, InventoryController controller,
+            FullCaseCache full, int width, int height)
+        {
+            string id = target.Id.ToString();
+            if (full.KnownFull(id, width, height))
+                return null;
+            bool accepted = false, located = false;
+            foreach (var grid in target.Grids)
+            {
+                if (!grid.CanAccept(item))
+                    continue;
+                accepted = true;
+                var address = grid.FindLocationForItem(item);
+                if (address == null)
+                    continue;
+                located = true;
+                if (ItemManipulator.Move(item, address, controller, simulate: true).Succeeded)
+                    return address;
+            }
+            if (accepted && !located)
+                full.MarkFull(id, width, height);
+            return null;
         }
 
         /// <summary>First spot in the target's grids where a simulated move of the item succeeds.</summary>

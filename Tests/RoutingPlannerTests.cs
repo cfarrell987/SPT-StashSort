@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using StashSort.Core;
@@ -67,6 +68,23 @@ namespace StashSort.Tests
             var r = RoutingPlanner.CandidatesFor(Item, new[] { T("ok", "a", 1, 0), T("no", "a", 1, 1) },
                 new HashSet<string> { "a" }, (i, t) => t.Id == "ok");
             Assert.Equal(new[] { "ok" }, r.Select(x => x.Id));
+        }
+            [Fact]
+        public void FromOrdered_MatchesCandidatesFor()
+        {
+            var targets = new[] { T("wide", "a", 5, 0), T("narrow2", "a", 1, 2), T("off", "b", 1, 0), T("narrow1", "a", 1, 1) };
+            var enabled = new HashSet<string> { "a" };
+            Func<SortItem, CaseTarget, bool> notNarrow2 = (i, t) => t.Id != "narrow2";
+            var expected = RoutingPlanner.CandidatesFor(Item, targets, enabled, notNarrow2).Select(x => x.Id);
+            var r = RoutingPlanner.CandidatesFromOrdered(Item, RoutingPlanner.Order(targets), enabled, notNarrow2);
+            Assert.Equal(expected, r.Select(x => x.Id));
+        }
+
+        [Fact]
+        public void Order_DropsNulls()
+        {
+            var r = RoutingPlanner.Order(new[] { null, T("x", "a", 1, 0) });
+            Assert.Equal(new[] { "x" }, r.Select(x => x.Id));
         }
     }
 }
