@@ -2,7 +2,7 @@
 
 All notable changes to StashSort. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-30
 
 ### Added
 
@@ -15,7 +15,7 @@ All notable changes to StashSort. Versions follow [Semantic Versioning](https://
 - Routing into many cases is faster: each case template is measured once, cases are ordered once
   per step, and a full case is not searched again for items its size or larger.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-29
 
 ### Changed
 
@@ -92,6 +92,8 @@ First release.
   equipped into an empty matching slot first.
 - Compatible with UI Fixes and QuickMoveToContainer.
 
+[0.4.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/cfarrell987/SPT-StashSort/releases/tag/v0.1.0
