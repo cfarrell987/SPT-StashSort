@@ -2,6 +2,15 @@
 
 All notable changes to StashSort. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Reserved area.** "Reserved rows" (new F12 section, off by default) keeps rows at the top or
+  bottom of the stash free when you Sort, as a dump area for new loot. Items already there stay
+  put, and the pre-sort steps leave them alone, unless "Sort items in reserved area" is on. Stash
+  only; opened containers are sorted as before.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

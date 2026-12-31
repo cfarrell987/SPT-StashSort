@@ -48,7 +48,9 @@ namespace StashSort.Patches
                     return true;
 
                 // Read before mutating anything: captures fixed items' current positions.
-                var (grids, items, byId) = GridAdapter.Read(sortedItem);
+                var zone = ReservedArea.ZoneFor(sortedItem, controller);
+                var held = ReservedArea.Held(sortedItem, controller);
+                var (grids, items, byId) = GridAdapter.Read(sortedItem, zone, held);
                 var placements = LayoutEngine.Layout(grids, items, Settings.BuildSortOptions());
                 if (placements == null)
                 {
@@ -57,7 +59,7 @@ namespace StashSort.Patches
                 }
 
                 // BuildResult rolls back everything itself on failure or exception.
-                var result = GridAdapter.BuildResult(sortedItem, controller, placements, byId, simulate);
+                var result = GridAdapter.BuildResult(sortedItem, controller, placements, byId, held, simulate);
                 if (result.Failed)
                 {
                     Plugin.LogSource.LogWarning("StashSort layout could not be applied, using default sort: " + result.Error);

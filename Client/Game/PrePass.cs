@@ -17,6 +17,8 @@ namespace StashSort.Game
     /// Every operation is built as the game's UI does (<c>simulate: true</c>) and executed by
     /// <see cref="ItemController.TryRunNetworkTransaction"/>, which applies it and syncs the server.
     /// Stops at the first failed operation and returns its error.
+    /// Items held in the stash's reserved area (<see cref="ReservedArea"/>) neither move nor receive,
+    /// and nothing inside them is touched.
     /// </summary>
     internal static class PrePass
     {
@@ -36,6 +38,8 @@ namespace StashSort.Game
             Error error = null;
             Tags.ResetWarning();
             _specificityByTemplate.Clear();
+            ReservedArea.Capture(container, controller);
+            _held = ReservedArea.Held(container, controller);
 
             if (Settings.NestBags.Value)
                 error = await NestBags(container, controller, counts);
@@ -280,8 +284,8 @@ namespace StashSort.Game
                 foreach (var item in grid.Items)
                 {
                     var compound = item as CompoundItem;
-                    if (compound == null || compound.Grids == null || compound.Grids.Length == 0)
-                        continue;
+                    if (compound == null || compound.Grids == null || compound.Grids.Length == 0 || IsHeld(compound))
+                        continue; // a held container, and everything in it, is left alone
                     var path = new List<int>(prefix) { ReadingOrder(g, grid, item) };
                     result.Add((compound, path));
                     Walk(compound, path, result);
@@ -384,7 +388,7 @@ namespace StashSort.Game
             {
                 var source = item as CompoundItem;
                 // Pinned containers may be emptied: pinning fixes position, not contents (spec, our call).
-                if (source == null || source.PinLockState == EItemPinLockState.Locked)
+                if (source == null || source.PinLockState == EItemPinLockState.Locked || IsHeld(source))
                     continue;
                 var containerRule = rules[item];
                 // A tagged container is always read, whatever the pull setting: items its tag no
@@ -637,7 +641,7 @@ namespace StashSort.Game
             var stacks = new List<StackInfo>();
             foreach (var item in TopLevel(container))
             {
-                if (item.StackMaxSize <= 1)
+                if (item.StackMaxSize <= 1 || IsHeld(item))
                     continue;
                 var info = ToStackInfo(item);
                 byId[info.Id] = item;
@@ -663,6 +667,14 @@ namespace StashSort.Game
 
         // ---- helpers ------------------------------------------------------------------------
 
+        /// <summary>Top-level ids held in the reserved area for this run (see <see cref="ReservedArea"/>).</summary>
+        private static HashSet<string> _held = new HashSet<string>(StringComparer.Ordinal);
+
+        private static bool IsHeld(Item item)
+        {
+            return _held.Count > 0 && _held.Contains(item.Id.ToString());
+        }
+
         private static List<Item> TopLevel(CompoundItem container)
         {
             return container.Grids.SelectMany(g => g.Items).ToList();
@@ -675,14 +687,16 @@ namespace StashSort.Game
         /// </summary>
         private static bool CanMove(Item item)
         {
-            return GridAdapter.IsMovable(item)
+            return !IsHeld(item)
+                && GridAdapter.IsMovable(item)
                 && !item.GetAllItems().Any(i => i != item && i.PinLockState != EItemPinLockState.Free);
         }
 
-        /// <summary>Target is not locked, not the item, and not inside the item.</summary>
+        /// <summary>Target is not locked, not held in the reserved area, not the item, and not inside the item.</summary>
         private static bool CanReceive(Item item, CompoundItem target)
         {
             return target.PinLockState != EItemPinLockState.Locked
+                && !IsHeld(target)
                 && item != target
                 && !target.IsChildOf(item);
         }

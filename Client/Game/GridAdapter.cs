@@ -21,10 +21,12 @@ namespace StashSort.Game
         }
 
         /// <summary>
-        /// Reads grid sizes and every grid item. Fixed items carry their current position.
-        /// Does not mutate anything.
+        /// Reads grid sizes and every grid item. Fixed items carry their current position: pinned and
+        /// locked ones, and those in <paramref name="held"/> (items left in the reserved area). Every
+        /// grid gets <paramref name="zone"/> as its reserved rows. Does not mutate anything.
         /// </summary>
-        public static (List<GridSpace> grids, List<SortItem> items, Dictionary<string, Item> byId) Read(CompoundItem container)
+        public static (List<GridSpace> grids, List<SortItem> items, Dictionary<string, Item> byId) Read(
+            CompoundItem container, ReservedZone zone, ISet<string> held)
         {
             var grids = new List<GridSpace>();
             var items = new List<SortItem>();
@@ -35,10 +37,10 @@ namespace StashSort.Game
             for (int g = 0; g < gameGrids.Length; g++)
             {
                 var grid = gameGrids[g];
-                grids.Add(new GridSpace(grid.GridWidth, grid.GridHeight));
+                grids.Add(new GridSpace(grid.GridWidth, grid.GridHeight, zone));
                 foreach (var item in grid.Items)
                 {
-                    bool fixedItem = !IsMovable(item);
+                    bool fixedItem = !IsMovable(item) || held.Contains(item.Id.ToString());
                     var sortItem = ItemClassifier.ToSortItem(item, fixedItem);
                     if (fixedItem)
                     {
@@ -66,13 +68,15 @@ namespace StashSort.Game
         /// placement, and wraps both in an <see cref="ApplySortItemsPositionResult"/>. All-or-nothing:
         /// on any failure (error or exception) everything is rolled back before returning/throwing.
         /// When <paramref name="simulate"/> is set the changes are rolled back on success too.
+        /// Items in <paramref name="held"/> stay put, as pinned ones do.
         /// </summary>
         public static OperationResult<ApplySortItemsPositionResult> BuildResult(
             CompoundItem container, InventoryController controller, List<Placement> placements,
-            Dictionary<string, Item> byId, bool simulate)
+            Dictionary<string, Item> byId, ISet<string> held, bool simulate)
         {
             var grids = container.Grids;
-            var movable = grids.SelectMany(g => g.Items).Where(IsMovable).ToList();
+            var movable = grids.SelectMany(g => g.Items)
+                .Where(i => IsMovable(i) && !held.Contains(i.Id.ToString())).ToList();
 
             // Validate the plan before touching anything: exactly one placement per movable item.
             var planned = new List<KeyValuePair<Item, Placement>>(placements.Count);

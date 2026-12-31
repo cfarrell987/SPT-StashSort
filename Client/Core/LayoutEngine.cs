@@ -7,11 +7,16 @@ namespace StashSort.Core
     {
         public int Width { get; }
         public int Height { get; }
+        /// <summary>Rows the layout leaves empty (fixed items may still sit there).</summary>
+        public ReservedZone Reserved { get; }
 
-        public GridSpace(int width, int height)
+        public GridSpace(int width, int height) : this(width, height, ReservedZone.None) { }
+
+        public GridSpace(int width, int height, ReservedZone reserved)
         {
             Width = width;
             Height = height;
+            Reserved = reserved;
         }
     }
 
@@ -36,14 +41,18 @@ namespace StashSort.Core
     public static class LayoutEngine
     {
         /// <summary>
-        /// Places every non-fixed item into the grids. Fixed items are obstacles at their stored position.
+        /// Places every non-fixed item into the grids, outside their reserved rows. Fixed items are obstacles at their stored position.
         /// Returns null if any non-fixed item cannot be placed.
         /// </summary>
         public static List<Placement> Layout(IReadOnlyList<GridSpace> grids, IReadOnlyList<SortItem> items, SortOptions o)
         {
             var occupied = new bool[grids.Count][,];
             for (int g = 0; g < grids.Count; g++)
+            {
                 occupied[g] = new bool[grids[g].Width, grids[g].Height];
+                var (from, to) = grids[g].Reserved.RowsIn(grids[g].Height);
+                Mark(occupied[g], 0, from, grids[g].Width, to - from);
+            }
 
             foreach (var f in items.Where(i => i.Fixed))
             {

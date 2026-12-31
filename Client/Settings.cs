@@ -13,6 +13,7 @@ namespace StashSort
         private const string PreSort = "3. Pre-sort";
         private const string Search = "4. Search";
         private const string QuickMove = "5. Quick Move";
+        private const string Reserved = "6. Reserved area";
         private const string Debug = "9. Debug";
 
         private sealed class ConfigurationManagerAttributes
@@ -35,6 +36,9 @@ namespace StashSort
         public static ConfigEntry<bool> SearchEnabled;
         public static ConfigEntry<bool> QuickMoveEnabled;
         public static ConfigEntry<bool> QuickMoveAllOpenContainers;
+        public static ConfigEntry<int> ReservedRows;
+        public static ConfigEntry<ReservedPosition> ReservedPositionSetting;
+        public static ConfigEntry<bool> SortReservedItems;
         public static ConfigEntry<bool> DebugLogClassification;
 
         private static readonly Dictionary<string, ConfigEntry<bool>> _caseToggles =
@@ -80,6 +84,16 @@ namespace StashSort
 
             QuickMoveEnabled = Bind(QuickMove, "Enable quick move", true, "Ctrl-click moves into open containers (ignored if QuickMoveToContainer is installed).");
             QuickMoveAllOpenContainers = Bind(QuickMove, "Use all open containers", true, "Consider every open container window as a quick-move target.");
+
+            ReservedRows = config.Bind(Reserved, "Reserved rows", 0,
+                new ConfigDescription("Rows of the stash that Sort keeps free, as a dump area for new loot (0 = off). "
+                    + "Applies to the stash only, not to opened containers.",
+                    new AcceptableValueRange<int>(0, 50), new ConfigurationManagerAttributes { Order = order-- }));
+            ReservedPositionSetting = Bind(Reserved, "Reserved area position", ReservedPosition.Top,
+                "Where the reserved rows are. Top is where new items usually land (the first free cells).");
+            SortReservedItems = Bind(Reserved, "Sort items in reserved area", false,
+                "When on, Sort moves items in the reserved rows into the sorted stash, leaving them empty. "
+                + "When off, those items stay where they are and the pre-sort steps skip them.");
 
             DebugLogClassification = Bind(Debug, "Log classification", false, "Log name | template id | category for each item during a sort.");
         }
