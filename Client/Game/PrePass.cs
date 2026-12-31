@@ -180,16 +180,7 @@ namespace StashSort.Game
             var stacks = new StackIndex();
             var stacksById = new Dictionary<string, Item>();
             foreach (var t in ordered)
-            {
-                foreach (var inner in TopLevel(caseById[t.Id]))
-                {
-                    if (inner.StackMaxSize <= 1)
-                        continue;
-                    var info = ToStackInfo(inner);
-                    stacksById[info.Id] = inner;
-                    stacks.Add(t.Id, info);
-                }
-            }
+                IndexStacks(t.Id, caseById[t.Id], stacks, stacksById);
 
             var full = new FullCaseCache();
             foreach (var source in sources)
@@ -200,27 +191,13 @@ namespace StashSort.Game
                 var item = itemsById[source.Id];
 
                 // Stackables top up partial stacks already in the cases first, in routing order.
-                if (item.StackMaxSize > 1)
+                var (topUpError, toppedUp) = await TopUpStacks(item, candidates.Select(c => c.Id).ToList(), stacks, stacksById, controller, counts);
+                if (topUpError != null)
+                    return topUpError;
+                if (toppedUp)
                 {
-                    var perTarget = stacks.For(StackKey(item), candidates.Select(c => c.Id).ToList());
-                    var plan = StackFirstPlanner.Plan(ToStackInfo(item), perTarget, Settings.MergeFirWithNonFir.Value);
-                    foreach (var (toId, _) in plan.Merges)
-                    {
-                        var to = stacksById[toId];
-                        if (item.StackObjectsCount <= 0 || to.StackObjectsCount >= to.StackMaxSize)
-                            continue;
-                        // Merges the whole stack when it fits, else moves as much as fits.
-                        var mergeError = await Execute(ItemManipulator.TransferOrMerge(item, to, controller, simulate: true), controller);
-                        if (mergeError != null)
-                            return mergeError;
-                        stacks.SetCount(toId, to.StackObjectsCount);
-                        counts.Merged++;
-                    }
-                    if (plan.Remaining <= 0)
-                    {
-                        counts.Routed++;
-                        continue;
-                    }
+                    counts.Routed++;
+                    continue;
                 }
 
                 foreach (var c in candidates)
@@ -307,6 +284,45 @@ namespace StashSort.Game
             bool measured;
             specificity = Specificity(compound, out measured);
             return measured && OtherContainers.Qualifies(true, item.QuestItem, excluded, specificity);
+        }
+
+        /// <summary>Adds the partial stacks directly inside a routing target to the index.</summary>
+        private static void IndexStacks(string targetId, CompoundItem target, StackIndex stacks, Dictionary<string, Item> stacksById)
+        {
+            foreach (var inner in TopLevel(target))
+            {
+                if (inner.StackMaxSize <= 1)
+                    continue;
+                var info = ToStackInfo(inner);
+                stacksById[info.Id] = inner;
+                stacks.Add(targetId, info);
+            }
+        }
+
+        /// <summary>
+        /// Tops up partial stacks of the item's kind in the targets, in the order given, before it takes a
+        /// free cell. Returns true when nothing is left of it. Non-stackables are left alone.
+        /// </summary>
+        private static async Task<(Error Error, bool Done)> TopUpStacks(Item item, IReadOnlyList<string> targetIds,
+            StackIndex stacks, Dictionary<string, Item> stacksById, InventoryController controller, Counts counts)
+        {
+            if (item.StackMaxSize <= 1 || targetIds.Count == 0)
+                return (null, false);
+            var perTarget = stacks.For(StackKey(item), targetIds);
+            var plan = StackFirstPlanner.Plan(ToStackInfo(item), perTarget, Settings.MergeFirWithNonFir.Value);
+            foreach (var (toId, _) in plan.Merges)
+            {
+                var to = stacksById[toId];
+                if (item.StackObjectsCount <= 0 || to.StackObjectsCount >= to.StackMaxSize)
+                    continue;
+                // Merges the whole stack when it fits, else moves as much as fits.
+                var error = await Execute(ItemManipulator.TransferOrMerge(item, to, controller, simulate: true), controller);
+                if (error != null)
+                    return (error, false);
+                stacks.SetCount(toId, to.StackObjectsCount);
+                counts.Merged++;
+            }
+            return (null, plan.Remaining <= 0);
         }
 
         private static StackInfo ToStackInfo(Item item)
@@ -429,21 +445,15 @@ namespace StashSort.Game
             var duplicates = TagRoutingPlanner.Duplicates(sources.Select(x => x.Source), orderedTargets);
             var full = new FullCaseCache();
             var moved = new HashSet<string>(StringComparer.Ordinal);
-            // Duplicates leave first, each followed straight away by the copy kept in its place, so
-            // nothing else takes the freed slot. Then everything else.
+            // Partial stacks already in the tagged containers, so stackables (money...) top them up first.
+            var stacks = new StackIndex();
+            var stacksById = new Dictionary<string, Item>();
+            foreach (var t in orderedTargets)
+                IndexStacks(t.Id, targetById[t.Id], stacks, stacksById);
+            // Duplicates, then items leaving a tagged container, then everything else (see MoveOrder).
             var byItemId = sources.ToDictionary(x => x.Source.Item.Id, StringComparer.Ordinal);
-            var ordered = new List<(Item Item, TagSource Source)>();
-            var queued = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var x in sources)
-            {
-                TagDuplicate d;
-                if (!duplicates.TryGetValue(x.Source.Item.Id, out d) || !queued.Add(x.Source.Item.Id))
-                    continue;
-                ordered.Add(x);
-                if (d.KeeperId != null && byItemId.ContainsKey(d.KeeperId) && queued.Add(d.KeeperId))
-                    ordered.Add(byItemId[d.KeeperId]);
-            }
-            ordered.AddRange(sources.Where(x => queued.Add(x.Source.Item.Id)));
+            var ordered = TagRoutingPlanner.MoveOrder(sources.Select(x => x.Source).ToList(), duplicates)
+                .Select(src => byItemId[src.Item.Id]).ToList();
             foreach (var (item, source) in ordered)
             {
                 if (source.Fixed)
@@ -459,6 +469,21 @@ namespace StashSort.Game
                 var size = item.CalculateCellSize();
 
                 bool placed = false;
+                if (!isDuplicate)
+                {
+                    var receiving = choices.Where(c => CanReceive(item, targetById[c.Id])).Select(c => c.Id).ToList();
+                    var (topUpError, toppedUp) = await TopUpStacks(item, receiving, stacks, stacksById, controller, counts);
+                    if (topUpError != null)
+                        return topUpError;
+                    if (toppedUp)
+                    {
+                        counts.Tagged++;
+                        moved.Add(source.Item.Id);
+                        if (source.ContainerId != null)
+                            full.Forget(source.ContainerId);
+                        continue;
+                    }
+                }
                 foreach (var candidate in choices)
                 {
                     var target = targetById[candidate.Id];
@@ -472,6 +497,8 @@ namespace StashSort.Game
                         return error;
                     if (source.ContainerId != null)
                         full.Forget(source.ContainerId); // it has room again
+                    if (item.StackMaxSize > 1)
+                        IndexStacks(candidate.Id, target, stacks, stacksById); // its rest can top up later ones
                     if (isDuplicate)
                         counts.Duplicates++;
                     else
