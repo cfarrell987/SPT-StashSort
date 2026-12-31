@@ -2,7 +2,7 @@
 
 All notable changes to StashSort. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-31
 
 ### Added
 
@@ -10,6 +10,10 @@ All notable changes to StashSort. Versions follow [Semantic Versioning](https://
   `Euros`, `₽`, `$`, `€`, `GP coins`, `Bitcoin`) and it collects only that money; `BTC` collects
   Physical Bitcoin. Currency tags beat category and `?` tags, so roubles in a `Money` case move to a
   `RUB` case, and bitcoins in a `Barter` case move to a `BTC` case.
+- **Reserved area.** "Reserved rows" (new F12 section, off by default) keeps rows at the top or
+  bottom of the stash free when you Sort, as a dump area for new loot. Items already there stay
+  put, and the pre-sort steps leave them alone, unless "Sort items in reserved area" is on. Stash
+  only; opened containers are sorted as before.
 
 ### Fixed
 
@@ -17,11 +21,6 @@ All notable changes to StashSort. Versions follow [Semantic Versioning](https://
   first. Before, matching items found no room, and the cells freed afterwards stayed empty.
 - Stackable items routed into tagged containers top up partial stacks there first, as they already
   did for untagged cases, instead of each taking a free cell.
-
-- **Reserved area.** "Reserved rows" (new F12 section, off by default) keeps rows at the top or
-  bottom of the stash free when you Sort, as a dump area for new loot. Items already there stay
-  put, and the pre-sort steps leave them alone, unless "Sort items in reserved area" is on. Stash
-  only; opened containers are sorted as before.
 
 ## [0.4.0] - 2026-12-30
 
@@ -113,7 +112,8 @@ First release.
   equipped into an empty matching slot first.
 - Compatible with UI Fixes and QuickMoveToContainer.
 
-[0.4.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.3.0...v0.4.0
+[0.5.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v.0.4.0...v0.5.0
+[0.4.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.3.0...v.0.4.0
 [0.3.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.1.0...v0.2.0
