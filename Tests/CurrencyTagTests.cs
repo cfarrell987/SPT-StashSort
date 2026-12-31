@@ -10,6 +10,7 @@ namespace StashSort.Tests
         private const string Usd = "5696686a4bdc2da3298b456a";
         private const string Eur = "569668774bdc2da2298b4568";
         private const string Gp = "5d235b4d86f7742e017bc88a";
+        private const string Btc = "59faff1d86f7746c51718c9c";
 
         private static TagItem Money(string templateId, string id = "m")
             => new TagItem { Id = id, TemplateId = templateId, Name = "money", ShortName = "money", Category = Category.Money };
@@ -27,6 +28,10 @@ namespace StashSort.Tests
         [InlineData("€", Eur)]
         [InlineData("GP", Gp)]
         [InlineData("GP coins", Gp)]
+        [InlineData("BTC", Btc)]
+        [InlineData("bitcoin", Btc)]
+        [InlineData("Bitcoins", Btc)]
+        [InlineData("physical  bitcoin", Btc)]
         public void Parse_CurrencyForms(string tag, string templateId)
         {
             var r = TagRule.Parse(tag);
@@ -76,6 +81,24 @@ namespace StashSort.Tests
             Assert.Equal(new[] { "R" }, TagRoutingPlanner.CandidatesFor(inMoney, targets).Select(t => t.Id).ToArray());
             var dollars = new TagSource { Item = Money(Usd), ContainerId = "M", ContainerRule = TagRule.Parse("Money") };
             Assert.Empty(TagRoutingPlanner.CandidatesFor(dollars, targets));
+        }
+
+        [Fact]
+        public void Btc_BeatsBarterTag_AndMatchesOnlyBitcoin()
+        {
+            var btc = TagRule.Parse("BTC");
+            var bitcoin = new TagItem { Id = "b", TemplateId = Btc, Name = "Physical Bitcoin", ShortName = "0.2BTC", Category = Category.Barter };
+            var gpu = new TagItem { Id = "g", TemplateId = "57347ca924597744596b4e71", Name = "Graphics card", ShortName = "GPU", Category = Category.Barter };
+            Assert.True(btc.Matches(bitcoin));
+            Assert.False(btc.Matches(gpu));
+
+            var targets = new[]
+            {
+                new TagTarget { Id = "J", Rule = TagRule.Parse("Barter"), OrderInGrid = 0 },
+                new TagTarget { Id = "B", Rule = TagRule.Parse("BTC"), OrderInGrid = 1 },
+            };
+            var inBarter = new TagSource { Item = bitcoin, ContainerId = "J", ContainerRule = TagRule.Parse("Barter") };
+            Assert.Equal(new[] { "B" }, TagRoutingPlanner.CandidatesFor(inBarter, targets).Select(t => t.Id).ToArray());
         }
 
         [Fact]

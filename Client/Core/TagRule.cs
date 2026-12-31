@@ -68,13 +68,17 @@ namespace StashSort.Core
         }
     }
 
-    /// <summary>Currency tags (whole tag, case ignored): each collects one kind of money, by template.</summary>
+    /// <summary>
+    /// Currency tags (whole tag, case ignored): each collects one kind of money, by template. Physical
+    /// Bitcoin counts too, though the game files it as a barter item.
+    /// </summary>
     public static class CurrencyTags
     {
         public const string Roubles = "5449016a4bdc2d6f028b456f";
         public const string Dollars = "5696686a4bdc2da3298b456a";
         public const string Euros = "569668774bdc2da2298b4568";
         public const string GpCoins = "5d235b4d86f7742e017bc88a";
+        public const string Bitcoin = "59faff1d86f7746c51718c9c";
 
         private static readonly Dictionary<string, string> _forms =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -84,6 +88,7 @@ namespace StashSort.Core
                 { "usd", Dollars }, { "dollar", Dollars }, { "dollars", Dollars }, { "$", Dollars },
                 { "eur", Euros }, { "euro", Euros }, { "euros", Euros }, { "\u20ac", Euros },
                 { "gp", GpCoins }, { "gp coin", GpCoins }, { "gp coins", GpCoins },
+                { "btc", Bitcoin }, { "bitcoin", Bitcoin }, { "bitcoins", Bitcoin }, { "physical bitcoin", Bitcoin },
             };
 
         /// <summary>Template id of the money the tag names, or null.</summary>

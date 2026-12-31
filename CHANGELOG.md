@@ -6,9 +6,10 @@ All notable changes to StashSort. Versions follow [Semantic Versioning](https://
 
 ### Added
 
-- **Currency tags.** Tag a container `RUB`, `USD`, `EUR` or `GP` (also `Roubles`, `Dollars`, `Euros`,
-  `₽`, `$`, `€`, `GP coins`) and it collects only that money. Currency tags beat `Money` and `?` tags,
-  so roubles in a `Money` case move to a `RUB` case.
+- **Currency tags.** Tag a container `RUB`, `USD`, `EUR`, `GP` or `BTC` (also `Roubles`, `Dollars`,
+  `Euros`, `₽`, `$`, `€`, `GP coins`, `Bitcoin`) and it collects only that money; `BTC` collects
+  Physical Bitcoin. Currency tags beat category and `?` tags, so roubles in a `Money` case move to a
+  `RUB` case, and bitcoins in a `Barter` case move to a `BTC` case.
 
 ### Fixed
 

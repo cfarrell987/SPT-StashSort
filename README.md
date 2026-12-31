@@ -64,6 +64,7 @@ The "quest-needed items first" ordering from the design spec is not available ye
   | `USD`, `Dollars`, `$` | Dollars |
   | `EUR`, `Euros`, `€` | Euros |
   | `GP`, `GP coins` | GP coins |
+  | `BTC`, `Bitcoin`, `Physical bitcoin` | Physical Bitcoin |
 
   Case, extra spaces and singular forms (`Rouble`, `Dollar`...) are fine.
 - **A category word** collects that category. Case and extra spaces are ignored:
@@ -168,7 +169,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 
 | Option | Default | Description |
 |---|---|---|
-| Route into tagged containers | true | Before sorting, move items into containers you've tagged with a map name (that map's keys), a currency (`RUB`, `USD`, `EUR`, `GP`), a category word (e.g. `Meds`, `Ammo`, `Grenades`) or a `?search` (e.g. `?cat:Keys factory`). A `Sell` tag collects duplicate keys. Other tags are ignored. Independent of the case toggles below. |
+| Route into tagged containers | true | Before sorting, move items into containers you've tagged with a map name (that map's keys), a currency (`RUB`, `USD`, `EUR`, `GP`, `BTC`), a category word (e.g. `Meds`, `Ammo`, `Grenades`) or a `?search` (e.g. `?cat:Keys factory`). A `Sell` tag collects duplicate keys. Other tags are ignored. Independent of the case toggles below. |
 | Tagged containers pull from | CasesOnly | Where tagged containers may take items from besides the loose grid. `CasesOnly` leaves backpacks, rigs and untagged Documents cases alone; `AllContainers` includes them. |
 | Route into cases | true | Before sorting, move loose items into matching cases. Master switch for the per-case toggles below. |
 | Route into Medicine case | true | Allow routing loose items into this case type. |
