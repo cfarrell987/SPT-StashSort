@@ -221,6 +221,33 @@ namespace StashSort.Core
         /// The game side then moves it loose onto the sorted grid, where case routing picks it up.
         /// Tagged containers never move, and items of a container moved this pass are left alone.
         /// </summary>
+        /// <summary>
+        /// The order to move sources in. Duplicates first, each followed straight away by the copy kept in
+        /// its place, so nothing else takes the freed slot. Then items leaving a tagged container their
+        /// tag no longer matches (<see cref="ShouldEvict"/>), so the room they free is there for the items
+        /// filling that container. Then everything else. Source order is kept within each group.
+        /// </summary>
+        public static List<TagSource> MoveOrder(IReadOnlyList<TagSource> sources, IReadOnlyDictionary<string, TagDuplicate> duplicates)
+        {
+            var result = new List<TagSource>(sources.Count);
+            var byId = new Dictionary<string, TagSource>(StringComparer.Ordinal);
+            foreach (var s in sources)
+                byId[s.Item.Id] = s;
+            var queued = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var s in sources)
+            {
+                TagDuplicate d;
+                if (!duplicates.TryGetValue(s.Item.Id, out d) || !queued.Add(s.Item.Id))
+                    continue;
+                result.Add(s);
+                if (d.KeeperId != null && byId.ContainsKey(d.KeeperId) && queued.Add(d.KeeperId))
+                    result.Add(byId[d.KeeperId]);
+            }
+            result.AddRange(sources.Where(s => ShouldEvict(s, null) && queued.Add(s.Item.Id)));
+            result.AddRange(sources.Where(s => queued.Add(s.Item.Id)));
+            return result;
+        }
+
         public static bool ShouldEvict(TagSource source, ISet<string> movedContainers)
         {
             if (source == null || source.Item == null || source.ContainerId == null || source.Fixed)

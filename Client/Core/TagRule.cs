@@ -18,7 +18,7 @@ namespace StashSort.Core
         public int UsesLeft { get; set; } = int.MaxValue;
     }
 
-    public enum TagRuleKind { None, Map, Query, Category, Sell }
+    public enum TagRuleKind { None, Map, Query, Category, Sell, Currency }
 
     /// <summary>Canonical map names and the tag forms that select each (whole tag, case ignored).</summary>
     public static class MapNames
@@ -65,6 +65,33 @@ namespace StashSort.Core
             if (string.IsNullOrWhiteSpace(text))
                 return null;
             return string.Join(" ", text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
+        }
+    }
+
+    /// <summary>Currency tags (whole tag, case ignored): each collects one kind of money, by template.</summary>
+    public static class CurrencyTags
+    {
+        public const string Roubles = "5449016a4bdc2d6f028b456f";
+        public const string Dollars = "5696686a4bdc2da3298b456a";
+        public const string Euros = "569668774bdc2da2298b4568";
+        public const string GpCoins = "5d235b4d86f7742e017bc88a";
+
+        private static readonly Dictionary<string, string> _forms =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "rub", Roubles }, { "rouble", Roubles }, { "roubles", Roubles },
+                { "ruble", Roubles }, { "rubles", Roubles }, { "\u20bd", Roubles },
+                { "usd", Dollars }, { "dollar", Dollars }, { "dollars", Dollars }, { "$", Dollars },
+                { "eur", Euros }, { "euro", Euros }, { "euros", Euros }, { "\u20ac", Euros },
+                { "gp", GpCoins }, { "gp coin", GpCoins }, { "gp coins", GpCoins },
+            };
+
+        /// <summary>Template id of the money the tag names, or null.</summary>
+        public static string TemplateOf(string text)
+        {
+            string templateId;
+            var collapsed = MapNames.Collapse(text);
+            return collapsed != null && _forms.TryGetValue(collapsed, out templateId) ? templateId : null;
         }
     }
 
@@ -131,7 +158,7 @@ namespace StashSort.Core
 
     /// <summary>
     /// A container tag read as a routing rule: a map name (that map's keys), a <c>?query</c> in the
-    /// grid-search syntax, a category word (<see cref="CategoryTags"/>), or None for any other tag
+    /// grid-search syntax, a currency (<see cref="CurrencyTags"/>), a category word (<see cref="CategoryTags"/>), or None for any other tag
     /// (the container behaves as untagged).
     /// </summary>
     public sealed class TagRule
@@ -145,9 +172,12 @@ namespace StashSort.Core
         private readonly SearchQuery _query;
         private readonly Category? _category;
         private readonly bool _grenades;
+        private readonly string _currency;
 
-        private TagRule(TagRuleKind kind, string map, SearchQuery query, Category? category = null, bool grenades = false)
+        private TagRule(TagRuleKind kind, string map, SearchQuery query, Category? category = null, bool grenades = false,
+            string currency = null)
         {
+            _currency = currency;
             Kind = kind;
             Map = map;
             _query = query;
@@ -168,14 +198,18 @@ namespace StashSort.Core
             get { return Kind == TagRuleKind.Category && !_grenades && _category == Category.Keys; }
         }
 
-        /// <summary>Lower wins when several tagged containers match: map tags beat category and query tags.</summary>
+        /// <summary>
+        /// Lower wins when several tagged containers match: map and currency tags beat category and
+        /// query tags (a <c>RUB</c> case takes roubles from a <c>Money</c> case).
+        /// </summary>
         public int Rank
         {
             get
             {
                 switch (Kind)
                 {
-                    case TagRuleKind.Map: return 0;
+                    case TagRuleKind.Map:
+                    case TagRuleKind.Currency: return 0;
                     case TagRuleKind.Query:
                     case TagRuleKind.Category: return 1;
                     default: return int.MaxValue;
@@ -202,6 +236,9 @@ namespace StashSort.Core
             var map = MapNames.Canonical(text);
             if (map != null)
                 return new TagRule(TagRuleKind.Map, map, null);
+            var currency = CurrencyTags.TemplateOf(text);
+            if (currency != null)
+                return new TagRule(TagRuleKind.Currency, null, null, currency: currency);
             Category? category;
             bool grenades;
             if (CategoryTags.TryParse(text, out category, out grenades))
@@ -218,6 +255,8 @@ namespace StashSort.Core
             {
                 case TagRuleKind.Map:
                     return KeyMaps.MapsOf(item.TemplateId).Contains(Map);
+                case TagRuleKind.Currency:
+                    return string.Equals(item.TemplateId, _currency, StringComparison.OrdinalIgnoreCase);
                 case TagRuleKind.Query:
                     return _query != null && _query.Matches(item.Name, item.ShortName, item.Category);
                 case TagRuleKind.Category:

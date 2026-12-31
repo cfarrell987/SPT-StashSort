@@ -6,6 +6,17 @@ All notable changes to StashSort. Versions follow [Semantic Versioning](https://
 
 ### Added
 
+- **Currency tags.** Tag a container `RUB`, `USD`, `EUR` or `GP` (also `Roubles`, `Dollars`, `Euros`,
+  `₽`, `$`, `€`, `GP coins`) and it collects only that money. Currency tags beat `Money` and `?` tags,
+  so roubles in a `Money` case move to a `RUB` case.
+
+### Fixed
+
+- A full tagged container now makes room before it fills: items its tag doesn't match are moved out
+  first. Before, matching items found no room, and the cells freed afterwards stayed empty.
+- Stackable items routed into tagged containers top up partial stacks there first, as they already
+  did for untagged cases, instead of each taking a free cell.
+
 - **Reserved area.** "Reserved rows" (new F12 section, off by default) keeps rows at the top or
   bottom of the stash free when you Sort, as a dump area for new loot. Items already there stay
   put, and the pre-sort steps leave them alone, unless "Sort items in reserved area" is on. Stash

@@ -56,6 +56,16 @@ The "quest-needed items first" ordering from the design spec is not available ye
 
   A key that opens doors on several maps (the Factory emergency exit key) belongs to each of them. A few test, unused or unclear keys (car keys, the Machinery key, the Weapon safe key and similar) have no map and are ignored by map tags.
 - **A tag starting with `?`** is a search, in the same syntax as the grid search: `?ledx`, `?cat:Keys factory`. The container collects every item whose own name or category matches. A case holding a match is not moved because of what is inside it.
+- **A currency** collects that money only, so you can keep one Money case per currency:
+
+  | Tag | Collects |
+  |---|---|
+  | `RUB`, `Roubles`, `Rubles`, `₽` | Roubles |
+  | `USD`, `Dollars`, `$` | Dollars |
+  | `EUR`, `Euros`, `€` | Euros |
+  | `GP`, `GP coins` | GP coins |
+
+  Case, extra spaces and singular forms (`Rouble`, `Dollar`...) are fine.
 - **A category word** collects that category. Case and extra spaces are ignored:
 
   | Tag | Collects |
@@ -82,8 +92,9 @@ The "quest-needed items first" ordering from the design spec is not available ye
 How tagged containers fill up:
 
 - **Where items come from:** the loose grid, and inside the cases on that grid. Untagged backpacks, rigs and Documents cases are left alone unless "Tagged containers pull from" is set to `AllContainers`. Pinned and locked items never move.
-- **Which container wins:** map tags beat category and `?` tags. After that, the container nearest the top-left of the grid wins. An item in a container whose tag matches it stays there unless a better-ranked tag also matches. With a `Keys` case and a `Customs` case, for example, Customs keys go to the Customs case, and any already in the Keys case move over. Items never shuffle between containers of equal rank. `Weapons`/`Guns` tags leave grenades to a `Grenades` tag.
-- **What gets moved out:** anything in a tagged container that its tag doesn't match is moved out. That's true for tagged backpacks and rigs too, whatever the pull setting. Say you retag `Customs` to `Interchange`: the Customs keys go to another tagged container that matches them, or else loose onto the grid, where case routing puts them in your Key case or Key tool as usual. Removing a tag, or changing it to an ignored one, leaves the contents where they are.
+- **Which container wins:** map and currency tags beat category and `?` tags. After that, the container nearest the top-left of the grid wins. An item in a container whose tag matches it stays there unless a better-ranked tag also matches. With a `Keys` case and a `Customs` case, for example, Customs keys go to the Customs case, and any already in the Keys case move over; likewise roubles go to a `RUB` case before a `Money` case. Items never shuffle between containers of equal rank. `Weapons`/`Guns` tags leave grenades to a `Grenades` tag.
+- **What gets moved out:** anything in a tagged container that its tag doesn't match is moved out. That's true for tagged backpacks and rigs too, whatever the pull setting. Say you retag `Customs` to `Interchange`: the Customs keys go to another tagged container that matches them, or else loose onto the grid, where case routing puts them in your Key case or Key tool as usual. Removing a tag, or changing it to an ignored one, leaves the contents where they are. Items are moved out before anything is moved in, so a full tagged container makes room for what belongs there.
+- **Stacks:** stackable items (money, ammo...) first top up partial stacks of the same kind in the matching tagged containers, in the order above, and only take a free cell for what is left.
 - **Everything else:** tagged containers win over every untagged case and are never moved by the other pre-sort steps. A tagged Documents case takes part even though Documents cases are not routed into otherwise. Tagged containers inside other containers are filled too, at any depth, and are never moved out of them; their contents are checked like any tagged container's.
 - **Duplicate keys:** a tagged container keeps one copy of each key. The copy kept is a pinned or locked one if there is one, otherwise the one with the most uses left. Extra copies go to a `Sell` container, else to a `Keys` container. If neither takes them, a copy that was in the tagged container (or in another tagged container whose tag doesn't match it) goes loose onto the grid, where case routing puts it in an untagged Key tool or Key case. A copy that was loose or in an untagged case stays where it is. Copies in a `Keys` container go to `Sell` if there is one, and otherwise stay. This applies to keys and keycards only. A `Sell` container receives nothing but duplicate keys, and moves out anything else.
 
@@ -157,7 +168,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 
 | Option | Default | Description |
 |---|---|---|
-| Route into tagged containers | true | Before sorting, move items into containers you've tagged with a map name (that map's keys), a category word (e.g. `Meds`, `Ammo`, `Grenades`) or a `?search` (e.g. `?cat:Keys factory`). A `Sell` tag collects duplicate keys. Other tags are ignored. Independent of the case toggles below. |
+| Route into tagged containers | true | Before sorting, move items into containers you've tagged with a map name (that map's keys), a currency (`RUB`, `USD`, `EUR`, `GP`), a category word (e.g. `Meds`, `Ammo`, `Grenades`) or a `?search` (e.g. `?cat:Keys factory`). A `Sell` tag collects duplicate keys. Other tags are ignored. Independent of the case toggles below. |
 | Tagged containers pull from | CasesOnly | Where tagged containers may take items from besides the loose grid. `CasesOnly` leaves backpacks, rigs and untagged Documents cases alone; `AllContainers` includes them. |
 | Route into cases | true | Before sorting, move loose items into matching cases. Master switch for the per-case toggles below. |
 | Route into Medicine case | true | Allow routing loose items into this case type. |
