@@ -118,11 +118,18 @@ How tagged containers fill up:
 | Special | Special items (e.g. compass) |
 | Other | Anything not listed above |
 
+**Reserved area.** Set "Reserved rows" (F12, Reserved area) to keep that many rows at the top or bottom of the stash free when you Sort. It's a dump area: new items land in the first free cells, so with the rows at the top, loot you move in after a raid (or that a mod auto-accepts from messages) collects there, apart from your sorted stash, where you can see what came in. Opened containers are not affected.
+
+- By default, items already in the reserved rows stay where they are, and the pre-sort steps skip them: they are not routed into cases, merged or filled from, and nothing is routed into a case sitting there. An item that only partly reaches into the rows counts as in them. Move them out yourself when you're done looking.
+- Turn on "Sort items in reserved area" to have Sort clear the rows instead: everything in them is sorted into the rest of the stash.
+- An item a pre-sort step drops loose on the stash (an item evicted from a tagged container) is never held, even if it lands in the reserved rows: the layout moves it out.
+- If the sorted items don't fit in the rows left, Sort falls back to the default sort, as when pinned items leave too little room.
+
 **Quick move.** Ctrl-click sends an item into an open container window, but gear and weapons are equipped into an empty matching slot first.
 
 ## Behaviour notes
 
-- Pinned and locked items never move, and locked containers never receive items. During the pre-sort steps, items that contain pinned or locked items are not moved either.
+- Pinned and locked items never move (nor do items held in the reserved area), and locked containers never receive items. During the pre-sort steps, items that contain pinned or locked items are not moved either.
 - If the layout cannot fit every item (for example because pinned items fragment the space), StashSort shows a warning and falls back to the default sort. A partial layout is never applied.
 - Unknown item types from other mods are treated as `Other`.
 - Pre-sort moves are ordinary inventory moves and are not undone if a later step fails.
@@ -194,6 +201,14 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 |---|---|---|
 | Enable quick move | true | Ctrl-click moves into open containers (ignored if QuickMoveToContainer is installed). |
 | Use all open containers | true | Consider every open container window as a quick-move target. |
+
+### 6. Reserved area
+
+| Option | Default | Description |
+|---|---|---|
+| Reserved rows | 0 | Rows of the stash Sort keeps free, as a dump area for new loot (0 = off, up to 50). Stash only. |
+| Reserved area position | Top | `Top` or `Bottom` of the stash. Top is where new items usually land. |
+| Sort items in reserved area | false | When on, Sort moves items in the reserved rows into the sorted stash. When off, they stay where they are and the pre-sort steps skip them. |
 
 ### 9. Debug
 
