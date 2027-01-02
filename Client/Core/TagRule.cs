@@ -18,7 +18,7 @@ namespace StashSort.Core
         public int UsesLeft { get; set; } = int.MaxValue;
     }
 
-    public enum TagRuleKind { None, Map, Query, Category, Sell, Currency }
+    public enum TagRuleKind { None, Map, Query, Category, Sell, Currency, Multi }
 
     /// <summary>Canonical map names and the tag forms that select each (whole tag, case ignored).</summary>
     public static class MapNames
@@ -164,7 +164,8 @@ namespace StashSort.Core
     /// <summary>
     /// A container tag read as a routing rule: a map name (that map's keys), a <c>?query</c> in the
     /// grid-search syntax, a currency (<see cref="CurrencyTags"/>), a category word (<see cref="CategoryTags"/>), or None for any other tag
-    /// (the container behaves as untagged).
+    /// (the container behaves as untagged). A tag with commas is several rules (<see cref="TagRuleKind.Multi"/>):
+    /// <c>RUB, USD</c> or <c>Meds, Stims</c> collects what any part matches.
     /// </summary>
     public sealed class TagRule
     {
@@ -178,11 +179,13 @@ namespace StashSort.Core
         private readonly Category? _category;
         private readonly bool _grenades;
         private readonly string _currency;
+        private readonly TagRule[] _parts;
 
         private TagRule(TagRuleKind kind, string map, SearchQuery query, Category? category = null, bool grenades = false,
-            string currency = null)
+            string currency = null, TagRule[] parts = null)
         {
             _currency = currency;
+            _parts = parts;
             Kind = kind;
             Map = map;
             _query = query;
@@ -200,7 +203,12 @@ namespace StashSort.Core
         /// <summary>The plain <c>Keys</c> category tag: the fallback home for duplicate keys.</summary>
         public bool IsKeysCategory
         {
-            get { return Kind == TagRuleKind.Category && !_grenades && _category == Category.Keys; }
+            get
+            {
+                if (Kind == TagRuleKind.Multi)
+                    return _parts.Any(p => p.IsKeysCategory);
+                return Kind == TagRuleKind.Category && !_grenades && _category == Category.Keys;
+            }
         }
 
         /// <summary>
@@ -217,14 +225,48 @@ namespace StashSort.Core
                     case TagRuleKind.Currency: return 0;
                     case TagRuleKind.Query:
                     case TagRuleKind.Category: return 1;
+                    case TagRuleKind.Multi: return _parts.Min(p => p.Rank);
                     default: return int.MaxValue;
                 }
             }
         }
 
+        /// <summary>
+        /// The rank this rule has for the item: <see cref="Rank"/>, or for a multi-tag the best rank among
+        /// the parts that match it (in <c>Customs, Meds</c> Customs keys rank as a map tag, meds as a
+        /// category). <see cref="int.MaxValue"/> when nothing matches.
+        /// </summary>
+        public int RankFor(TagItem item)
+        {
+            if (Kind != TagRuleKind.Multi)
+                return Matches(item) ? Rank : int.MaxValue;
+            int best = int.MaxValue;
+            foreach (var p in _parts)
+            {
+                if (p.Rank < best && p.Matches(item))
+                    best = p.Rank;
+            }
+            return best;
+        }
+
         public static TagRule None { get { return _none; } }
 
         public static TagRule Parse(string tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag) || tag.IndexOf(',') < 0)
+                return ParseOne(tag);
+            // Several rules: unknown parts are ignored, and Sell only works on its own (it receives
+            // duplicate keys and nothing else, which can't combine with collecting).
+            var parsed = tag.Split(',').Select(ParseOne).ToList();
+            var parts = parsed.Where(p => p.IsActive && p.Kind != TagRuleKind.Sell).ToArray();
+            if (parts.Length == 0)
+                return parsed.Count(p => p.Kind == TagRuleKind.Sell) == 1 ? _sell : _none;
+            if (parts.Length == 1)
+                return parts[0];
+            return new TagRule(TagRuleKind.Multi, null, null, parts: parts);
+        }
+
+        private static TagRule ParseOne(string tag)
         {
             if (string.IsNullOrWhiteSpace(tag))
                 return _none;
@@ -260,6 +302,8 @@ namespace StashSort.Core
             {
                 case TagRuleKind.Map:
                     return KeyMaps.MapsOf(item.TemplateId).Contains(Map);
+                case TagRuleKind.Multi:
+                    return _parts.Any(p => p.Matches(item));
                 case TagRuleKind.Currency:
                     return string.Equals(item.TemplateId, _currency, StringComparison.OrdinalIgnoreCase);
                 case TagRuleKind.Query:

@@ -2,6 +2,15 @@
 
 All notable changes to StashSort. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Several tags on one container.** Separate them with commas: `RUB, USD` collects roubles and
+  dollars, `Meds, Stims` both categories. Any tag kind combines except `Sell`. Each item ranks by the
+  part that matches it, so in `Customs, Meds` Customs keys rank as a map tag. An existing tag with a
+  comma in it now collects what its known parts name.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added
