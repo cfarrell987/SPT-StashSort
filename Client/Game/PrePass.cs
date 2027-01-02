@@ -13,7 +13,7 @@ namespace StashSort.Game
     /// <summary>
     /// Runs before the layout when Sort is pressed: nests empty bags, fills tagged containers,
     /// routes loose items into matching cases, then merges partial stacks. Moves top-level items of the sorted
-    /// container's grids (and, for tags, the contents of containers on it); cases at any depth receive. Pinned/locked items never move; locked containers never receive.
+    /// container's grids (and, for tags, the contents of containers on it); cases at any depth receive. Pinned/locked items never move; locked containers receive only with RouteIntoLocked, and nothing leaves them.
     /// Every operation is built as the game's UI does (<c>simulate: true</c>) and executed by
     /// <see cref="ItemController.TryRunNetworkTransaction"/>, which applies it and syncs the server.
     /// Stops at the first failed operation and returns its error.
@@ -144,7 +144,7 @@ namespace StashSort.Game
                 int? specificity;
                 string caseType = CaseTypeOf(caseItem, out specificity);
                 if (caseType == null
-                    || caseItem.PinLockState == EItemPinLockState.Locked
+                    || !Receives(caseItem)
                     || Tags.RuleOf(caseItem).IsActive)
                     continue; // a tagged case only takes what its tag matches (RouteToTags)
                 string id = caseItem.Id.ToString();
@@ -172,7 +172,7 @@ namespace StashSort.Game
                 var target = caseById[t.Id];
                 var only = CaseTypes.OnlyCategory(t.CaseType);
                 return (!only.HasValue || only.Value == s.Category)
-                    && CanReceive(item, target)
+                    && CanReceive(item, target, RoutesIntoLocked)
                     && target.Grids.Any(g => g.CanAccept(item));
             };
 
@@ -379,7 +379,7 @@ namespace StashSort.Game
                     if (rule.IsActive)
                         nestedTagged.Add(compound);
                 }
-                if (!rule.IsActive || compound.PinLockState == EItemPinLockState.Locked)
+                if (!rule.IsActive || !Receives(compound))
                     continue;
                 targetById[id] = compound;
                 targets.Add(new TagTarget { Id = id, Rule = rule });
@@ -399,35 +399,41 @@ namespace StashSort.Game
                     sources.Add((item, new TagSource { Item = ToTagItem(item), OwnRule = rules[item] }));
             }
             var pullFrom = Settings.TagPullFromSetting.Value;
-            var readFrom = new List<(CompoundItem Container, TagRule Rule)>();
+            var readFrom = new List<(CompoundItem Container, TagRule Rule, bool Locked)>();
             foreach (var item in topLevel)
             {
                 var source = item as CompoundItem;
                 // Pinned containers may be emptied: pinning fixes position, not contents (spec, our call).
-                if (source == null || source.PinLockState == EItemPinLockState.Locked || IsHeld(source))
+                if (source == null || IsHeld(source))
                     continue;
                 var containerRule = rules[item];
+                bool locked = source.PinLockState == EItemPinLockState.Locked;
+                // A locked container is read only as a tagged target (RouteIntoLocked), and nothing leaves it.
+                if (locked && !(containerRule.IsActive && RoutesIntoLocked))
+                    continue;
                 // A tagged container is always read, whatever the pull setting: items its tag no
                 // longer matches (it was retagged) must leave it.
                 if (!containerRule.IsActive
                     && !TagRoutingPlanner.MayPullFrom(ItemClassifier.Classify(source), source.TemplateId.ToString(), containerRule, pullFrom))
                     continue;
-                readFrom.Add((source, containerRule));
+                readFrom.Add((source, containerRule, locked));
             }
             // Tagged cases inside other containers are read too, for the same reason.
             foreach (var nested in nestedTagged)
             {
-                if (nested.PinLockState != EItemPinLockState.Locked)
-                    readFrom.Add((nested, Tags.RuleOf(nested)));
+                bool locked = nested.PinLockState == EItemPinLockState.Locked;
+                if (!locked || RoutesIntoLocked)
+                    readFrom.Add((nested, Tags.RuleOf(nested), locked));
             }
-            foreach (var (source, containerRule) in readFrom)
+            foreach (var (source, containerRule, locked) in readFrom)
             {
                 string containerId = source.Id.ToString();
                 foreach (var child in source.Grids.SelectMany(g => g.Items).ToList())
                 {
                     if (nestedTargets.Contains(child.Id.ToString()))
                         continue;
-                    bool movable = CanMove(child);
+                    // Contents of a locked container count as copies and stack room but never move.
+                    bool movable = !locked && CanMove(child);
                     // Pinned/locked items in a tagged container still count as copies (duplicate keys).
                     if (!movable && !containerRule.IsActive)
                         continue;
@@ -471,7 +477,7 @@ namespace StashSort.Game
                 bool placed = false;
                 if (!isDuplicate)
                 {
-                    var receiving = choices.Where(c => CanReceive(item, targetById[c.Id])).Select(c => c.Id).ToList();
+                    var receiving = choices.Where(c => CanReceive(item, targetById[c.Id], RoutesIntoLocked)).Select(c => c.Id).ToList();
                     var (topUpError, toppedUp) = await TopUpStacks(item, receiving, stacks, stacksById, controller, counts);
                     if (topUpError != null)
                         return topUpError;
@@ -487,7 +493,7 @@ namespace StashSort.Game
                 foreach (var candidate in choices)
                 {
                     var target = targetById[candidate.Id];
-                    if (!CanReceive(item, target))
+                    if (!CanReceive(item, target, RoutesIntoLocked))
                         continue;
                     var address = FindAddress(item, target, controller, full, size.X, size.Y);
                     if (address == null)
@@ -719,10 +725,25 @@ namespace StashSort.Game
                 && !item.GetAllItems().Any(i => i != item && i.PinLockState != EItemPinLockState.Free);
         }
 
-        /// <summary>Target is not locked, not held in the reserved area, not the item, and not inside the item.</summary>
-        private static bool CanReceive(Item item, CompoundItem target)
+        /// <summary>"Route into locked containers" is on: case and tag routing may fill locked containers.</summary>
+        private static bool RoutesIntoLocked
         {
-            return target.PinLockState != EItemPinLockState.Locked
+            get { return Settings.RouteIntoLocked.Value; }
+        }
+
+        /// <summary>The container may be a case or tag routing target: it is not locked, or RoutesIntoLocked.</summary>
+        private static bool Receives(CompoundItem container)
+        {
+            return container.PinLockState != EItemPinLockState.Locked || RoutesIntoLocked;
+        }
+
+        /// <summary>
+        /// Target is not locked (unless <paramref name="lockedOk"/>), not held in the reserved area, not the item,
+        /// and not inside the item.
+        /// </summary>
+        private static bool CanReceive(Item item, CompoundItem target, bool lockedOk = false)
+        {
+            return (lockedOk || target.PinLockState != EItemPinLockState.Locked)
                 && !IsHeld(target)
                 && item != target
                 && !target.IsChildOf(item);

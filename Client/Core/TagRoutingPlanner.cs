@@ -77,14 +77,13 @@ namespace StashSort.Core
             return CandidatesFromOrdered(source, Order(targets), movedContainers);
         }
 
-        /// <summary>Routing order: tag rank (map tags first), then grid order. Nulls dropped.
-        /// Doesn't depend on the item, so a step sorts once and filters per item.</summary>
+        /// <summary>Grid order, nulls dropped. Rank depends on the item (multi-tags), so
+        /// <see cref="CandidatesFromOrdered"/> ranks per item; a step sorts once and filters per item.</summary>
         public static List<TagTarget> Order(IEnumerable<TagTarget> targets)
         {
             return targets
                 .Where(t => t != null)
-                .OrderBy(t => t.Rule != null ? t.Rule.Rank : int.MaxValue)
-                .ThenBy(t => t.OrderInGrid)
+                .OrderBy(t => t.OrderInGrid)
                 .ThenBy(t => t.Id, StringComparer.Ordinal)
                 .ToList();
         }
@@ -101,21 +100,23 @@ namespace StashSort.Core
             if (source.OwnRule != null && source.OwnRule.IsActive)
                 return result;
             // Already in a matching tagged container: only a better-ranked one (a map tag over a
-            // category or query tag) may take it; never shuffle between equals.
-            int mustBeat = source.ContainerRule != null && source.ContainerRule.Matches(source.Item)
-                ? source.ContainerRule.Rank
-                : int.MaxValue;
+            // category or query tag) may take it; never shuffle between equals. Ranks are the item's:
+            // a multi-tag ranks by the part that matches it.
+            int mustBeat = source.ContainerRule != null ? source.ContainerRule.RankFor(source.Item) : int.MaxValue;
             if (mustBeat == 0)
                 return result;
 
-            result.AddRange(ordered.Where(t =>
-                t != null
-                && t.Rule != null
-                && t.Rule.IsActive
-                && t.Id != source.Item.Id
-                && t.Id != source.ContainerId
-                && t.Rule.Rank < mustBeat
-                && t.Rule.Matches(source.Item)));
+            var matching = new List<(TagTarget Target, int Rank)>();
+            foreach (var t in ordered)
+            {
+                if (t == null || t.Rule == null || !t.Rule.IsActive || t.Id == source.Item.Id || t.Id == source.ContainerId)
+                    continue;
+                int rank = t.Rule.RankFor(source.Item);
+                if (rank < mustBeat)
+                    matching.Add((t, rank));
+            }
+            // Stable: within a rank, keeps the grid order of `ordered`.
+            result.AddRange(matching.OrderBy(m => m.Rank).Select(m => m.Target));
             return result;
         }
 

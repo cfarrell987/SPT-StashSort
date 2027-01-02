@@ -30,6 +30,7 @@ namespace StashSort
         public static ConfigEntry<bool> RouteToTags;
         public static ConfigEntry<TagPullFrom> TagPullFromSetting;
         public static ConfigEntry<bool> RouteToCases;
+        public static ConfigEntry<bool> RouteIntoLocked;
         public static ConfigEntry<bool> NestBags;
         public static ConfigEntry<bool> MergeStacks;
         public static ConfigEntry<bool> MergeFirWithNonFir;
@@ -67,7 +68,7 @@ namespace StashSort
             FirFirst = Bind(Sorting, "Found-in-raid first", false, "Within a category, list found-in-raid items first.");
 
             RouteToTags = Bind(PreSort, "Route into tagged containers", true,
-                "Before sorting, move items into containers you've tagged with a map name (that map's keys), a currency (RUB, USD, EUR, GP, BTC), a category word (e.g. Meds, Ammo, Grenades) or a ?search (e.g. ?cat:Keys factory). A Sell tag collects duplicate keys. Other tags are ignored.");
+                "Before sorting, move items into containers you've tagged with a map name (that map's keys), a currency (RUB, USD, EUR, GP, BTC), a category word (e.g. Meds, Ammo, Grenades) or a ?search (e.g. ?cat:Keys factory). Combine several with commas (e.g. RUB, USD). A Sell tag collects duplicate keys. Other tags are ignored.");
             TagPullFromSetting = Bind(PreSort, "Tagged containers pull from", TagPullFrom.CasesOnly,
                 "Where tagged containers may take items from besides the loose grid. CasesOnly leaves backpacks, rigs and untagged Documents cases alone.");
             RouteToCases = Bind(PreSort, "Route into cases", true, "Before sorting, move loose items into matching cases.");
@@ -76,6 +77,8 @@ namespace StashSort
             _caseToggles[OtherContainers.CaseType] = Bind(PreSort, "Route into other containers", true,
                 "Also route into containers not listed above (e.g. added by other mods), by what they accept. "
                 + "Skips quest items, the Documents case and catch-all cases that take nearly anything.");
+            RouteIntoLocked = Bind(PreSort, "Route into locked containers", false,
+                "Let locked cases and locked tagged containers receive items. Nothing is taken out of them and they never move.");
             NestBags = Bind(PreSort, "Nest empty bags", false, "Put empty backpacks inside larger empty ones.");
             MergeStacks = Bind(PreSort, "Merge stacks", true, "Merge partial stacks before sorting (skipped if UI Fixes already does this).");
             MergeFirWithNonFir = Bind(PreSort, "Merge found-in-raid with non-FIR", false, "Allow merging stacks that differ in found-in-raid status.");

@@ -88,12 +88,13 @@ The "quest-needed items first" ordering from the design spec is not available ye
 
   `Other` and `Containers` are not tags. **If you already tagged a container with one of these words, it takes part after you update:** it collects that category, and anything else in it is moved out on the next Sort. Rename the tag ("Gear kit", say) to keep it as a plain label.
 - **`Sell`** (or `Dupes`, `Duplicates`) collects duplicate keys; see below. **If you already have a container tagged "Sell"**, the next Sort moves everything in it that isn't a duplicate key out. Rename the tag first if you want to keep its contents.
-- **Any other tag** ("Junk", "Bitcoin") is ignored, and the container behaves as if untagged.
+- **Several at once, separated by commas:** `RUB, USD` collects roubles and dollars; `Meds, Stims, ?ledx` collects meds, stims and LEDX. Any of the tags above can be combined except `Sell`, which only works on its own. Parts that aren't tags are ignored, so `Meds, misc` is just `Meds`. **If you already have a tag with a comma in it** ("Keys, spare"), it now collects what its known parts name. Remove the comma to keep it as a plain label.
+- **Any other tag** ("Junk", "Gear kit") is ignored, and the container behaves as if untagged.
 
 How tagged containers fill up:
 
 - **Where items come from:** the loose grid, and inside the cases on that grid. Untagged backpacks, rigs and Documents cases are left alone unless "Tagged containers pull from" is set to `AllContainers`. Pinned and locked items never move.
-- **Which container wins:** map and currency tags beat category and `?` tags. After that, the container nearest the top-left of the grid wins. An item in a container whose tag matches it stays there unless a better-ranked tag also matches. With a `Keys` case and a `Customs` case, for example, Customs keys go to the Customs case, and any already in the Keys case move over; likewise roubles go to a `RUB` case before a `Money` case. Items never shuffle between containers of equal rank. `Weapons`/`Guns` tags leave grenades to a `Grenades` tag.
+- **Which container wins:** map and currency tags beat category and `?` tags. After that, the container nearest the top-left of the grid wins. An item in a container whose tag matches it stays there unless a better-ranked tag also matches. With a `Keys` case and a `Customs` case, for example, Customs keys go to the Customs case, and any already in the Keys case move over; likewise roubles go to a `RUB` case before a `Money` case. A tag with several parts ranks by the part that matches the item: in `Customs, Meds`, Customs keys rank as a map tag and meds as a category. Items never shuffle between containers of equal rank. `Weapons`/`Guns` tags leave grenades to a `Grenades` tag.
 - **What gets moved out:** anything in a tagged container that its tag doesn't match is moved out. That's true for tagged backpacks and rigs too, whatever the pull setting. Say you retag `Customs` to `Interchange`: the Customs keys go to another tagged container that matches them, or else loose onto the grid, where case routing puts them in your Key case or Key tool as usual. Removing a tag, or changing it to an ignored one, leaves the contents where they are. Items are moved out before anything is moved in, so a full tagged container makes room for what belongs there.
 - **Stacks:** stackable items (money, ammo...) first top up partial stacks of the same kind in the matching tagged containers, in the order above, and only take a free cell for what is left.
 - **Everything else:** tagged containers win over every untagged case and are never moved by the other pre-sort steps. A tagged Documents case takes part even though Documents cases are not routed into otherwise. Tagged containers inside other containers are filled too, at any depth, and are never moved out of them; their contents are checked like any tagged container's.
@@ -141,7 +142,7 @@ How tagged containers fill up:
 
 ## Behaviour notes
 
-- Pinned and locked items never move (nor do items held in the reserved area), and locked containers never receive items. During the pre-sort steps, items that contain pinned or locked items are not moved either.
+- Pinned and locked items never move (nor do items held in the reserved area), and locked containers never receive items unless "Route into locked containers" is on. Then locked cases and locked tagged containers are filled like any other, but nothing is ever taken out of them, even items their tag doesn't match. During the pre-sort steps, items that contain pinned or locked items are not moved either.
 - If the layout cannot fit every item (for example because pinned items fragment the space), StashSort shows a warning and falls back to the default sort. A partial layout is never applied.
 - Unknown item types from other mods are treated as `Other`.
 - Pre-sort moves are ordinary inventory moves and are not undone if a later step fails.
@@ -169,7 +170,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 
 | Option | Default | Description |
 |---|---|---|
-| Route into tagged containers | true | Before sorting, move items into containers you've tagged with a map name (that map's keys), a currency (`RUB`, `USD`, `EUR`, `GP`, `BTC`), a category word (e.g. `Meds`, `Ammo`, `Grenades`) or a `?search` (e.g. `?cat:Keys factory`). A `Sell` tag collects duplicate keys. Other tags are ignored. Independent of the case toggles below. |
+| Route into tagged containers | true | Before sorting, move items into containers you've tagged with a map name (that map's keys), a currency (`RUB`, `USD`, `EUR`, `GP`, `BTC`), a category word (e.g. `Meds`, `Ammo`, `Grenades`) or a `?search` (e.g. `?cat:Keys factory`), or several of these separated by commas. A `Sell` tag collects duplicate keys. Other tags are ignored. Independent of the case toggles below. |
 | Tagged containers pull from | CasesOnly | Where tagged containers may take items from besides the loose grid. `CasesOnly` leaves backpacks, rigs and untagged Documents cases alone; `AllContainers` includes them. |
 | Route into cases | true | Before sorting, move loose items into matching cases. Master switch for the per-case toggles below. |
 | Route into Medicine case | true | Allow routing loose items into this case type. |
@@ -197,6 +198,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 | Route into WZ Wallet | true | As above; money only. |
 | Route into Streamer item case | false | As above. |
 | Route into other containers | true | Also route into containers not listed above, such as cases added by other mods, by what the game says they accept. Skips quest items (hand-in cases), the Documents case, and catch-all containers whose filters cover more than 1,000 item types (like the Item and Weapon cases). |
+| Route into locked containers | false | Let locked cases and locked tagged containers receive items. Nothing is taken out of them and they never move. Useful when you lock cases so the loadout system doesn't swap them. |
 | Nest empty bags | false | Put empty backpacks inside larger empty ones. |
 | Merge stacks | true | Merge partial stacks before sorting (skipped if UI Fixes already does this). |
 | Merge found-in-raid with non-FIR | false | Allow merging stacks that differ in found-in-raid status. |

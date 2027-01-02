@@ -2,6 +2,18 @@
 
 All notable changes to StashSort. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2027-01-02
+
+### Added
+
+- **Several tags on one container.** Separate them with commas: `RUB, USD` collects roubles and
+  dollars, `Meds, Stims` both categories. Any tag kind combines except `Sell`. Each item ranks by the
+  part that matches it, so in `Customs, Meds` Customs keys rank as a map tag. An existing tag with a
+  comma in it now collects what its known parts name.
+- **Route into locked containers.** New pre-sort toggle (off by default) that lets locked cases and
+  locked tagged containers receive items. Nothing is taken out of them and they never move. For
+  players who lock cases so the vanilla loadout system doesn't swap them for pinned ones.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added
@@ -112,6 +124,7 @@ First release.
   equipped into an empty matching slot first.
 - Compatible with UI Fixes and QuickMoveToContainer.
 
+[0.6.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v.0.4.0...v0.5.0
 [0.4.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.3.0...v.0.4.0
 [0.3.0]: https://github.com/cfarrell987/SPT-StashSort/compare/v0.2.1...v0.3.0
