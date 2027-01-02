@@ -30,6 +30,7 @@ namespace StashSort
         public static ConfigEntry<bool> RouteToTags;
         public static ConfigEntry<TagPullFrom> TagPullFromSetting;
         public static ConfigEntry<bool> RouteToCases;
+        public static ConfigEntry<bool> RouteIntoLocked;
         public static ConfigEntry<bool> NestBags;
         public static ConfigEntry<bool> MergeStacks;
         public static ConfigEntry<bool> MergeFirWithNonFir;
@@ -76,6 +77,8 @@ namespace StashSort
             _caseToggles[OtherContainers.CaseType] = Bind(PreSort, "Route into other containers", true,
                 "Also route into containers not listed above (e.g. added by other mods), by what they accept. "
                 + "Skips quest items, the Documents case and catch-all cases that take nearly anything.");
+            RouteIntoLocked = Bind(PreSort, "Route into locked containers", false,
+                "Let locked cases and locked tagged containers receive items. Nothing is taken out of them and they never move.");
             NestBags = Bind(PreSort, "Nest empty bags", false, "Put empty backpacks inside larger empty ones.");
             MergeStacks = Bind(PreSort, "Merge stacks", true, "Merge partial stacks before sorting (skipped if UI Fixes already does this).");
             MergeFirWithNonFir = Bind(PreSort, "Merge found-in-raid with non-FIR", false, "Allow merging stacks that differ in found-in-raid status.");

@@ -2,6 +2,14 @@
 
 All notable changes to StashSort. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Route into locked containers.** New pre-sort toggle (off by default) that lets locked cases and
+  locked tagged containers receive items. Nothing is taken out of them and they never move. For
+  players who lock cases so the vanilla loadout system doesn't swap them for pinned ones.
+
 ## [0.5.0] - 2026-12-31
 
 ### Added
