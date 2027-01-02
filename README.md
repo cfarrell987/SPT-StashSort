@@ -142,7 +142,7 @@ How tagged containers fill up:
 
 ## Behaviour notes
 
-- Pinned and locked items never move (nor do items held in the reserved area), and locked containers never receive items. During the pre-sort steps, items that contain pinned or locked items are not moved either.
+- Pinned and locked items never move (nor do items held in the reserved area), and locked containers never receive items unless "Route into locked containers" is on. Then locked cases and locked tagged containers are filled like any other, but nothing is ever taken out of them, even items their tag doesn't match. During the pre-sort steps, items that contain pinned or locked items are not moved either.
 - If the layout cannot fit every item (for example because pinned items fragment the space), StashSort shows a warning and falls back to the default sort. A partial layout is never applied.
 - Unknown item types from other mods are treated as `Other`.
 - Pre-sort moves are ordinary inventory moves and are not undone if a later step fails.
@@ -198,6 +198,7 @@ Open the BepInEx configuration manager (F12). Changes apply on the next Sort cli
 | Route into WZ Wallet | true | As above; money only. |
 | Route into Streamer item case | false | As above. |
 | Route into other containers | true | Also route into containers not listed above, such as cases added by other mods, by what the game says they accept. Skips quest items (hand-in cases), the Documents case, and catch-all containers whose filters cover more than 1,000 item types (like the Item and Weapon cases). |
+| Route into locked containers | false | Let locked cases and locked tagged containers receive items. Nothing is taken out of them and they never move. Useful when you lock cases so the loadout system doesn't swap them. |
 | Nest empty bags | false | Put empty backpacks inside larger empty ones. |
 | Merge stacks | true | Merge partial stacks before sorting (skipped if UI Fixes already does this). |
 | Merge found-in-raid with non-FIR | false | Allow merging stacks that differ in found-in-raid status. |
